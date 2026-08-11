@@ -32,14 +32,17 @@ jobs:
           cache: maven
       - name: JDK 17 compile fails exactly where docs/MIGRATION.md says
         run: |
-          if mvn -B -DskipTests clean compile > jdk17.log 2>&1; then
+          # --fail-never so every module reports; otherwise the reactor stops at
+          # suno-common and the JAXB/SAAJ hotspots downstream are never reached.
+          mvn -B -DskipTests --fail-never clean compile > jdk17.log 2>&1 || true
+          sed -i 's/\x1b\[[0-9;]*m//g' jdk17.log
+          if ! grep -q 'COMPILATION ERROR' jdk17.log; then
             echo "::error::JDK 17 compiled cleanly — the migration has landed, so update docs/MIGRATION.md section A and this job."
             exit 1
           fi
-          sed -i 's/\x1b\[[0-9;]*m//g' jdk17.log
           for expected in sun.misc javax.xml.bind javax.xml.soap; do
             grep -q "$expected" jdk17.log \
               || { echo "::error::expected a $expected failure on JDK 17 and did not see one"; exit 1; }
           done
-          grep -c '^\[ERROR\]' jdk17.log
+          grep -E '^\[ERROR\] .*\.java:\[' jdk17.log | sort -u
           echo "JDK 17 failed at the documented hotspots, as expected"
