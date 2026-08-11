@@ -2,6 +2,7 @@ package ai.suno.studio.api.web.dto;
 
 import ai.suno.studio.common.time.LegacyDates;
 import ai.suno.studio.domain.GenerationJob;
+import ai.suno.studio.persistence.entity.GenerationJobEntity;
 
 /**
  * Response view of a queued or completed generation job.
@@ -15,6 +16,7 @@ public class GenerationResponse {
     private int requestedStems;
     private String submittedAt;
     private long queueDepth;
+    private String failureReason;
     private TrackResponse track;
 
     public static GenerationResponse from(GenerationJob job, String expandedPrompt, long queueDepth) {
@@ -31,6 +33,22 @@ public class GenerationResponse {
         if (job.getResult() != null) {
             response.track = TrackResponse.from(job.getResult());
         }
+        return response;
+    }
+
+    /** Builds the progress view of a job that is already in the job table. */
+    public static GenerationResponse from(GenerationJobEntity entity, String expandedPrompt, long queueDepth) {
+        GenerationResponse response = new GenerationResponse();
+        response.jobId = entity.getJobId();
+        response.status = entity.getStatus() == null ? null : entity.getStatus().name();
+        response.modelCheckpoint = entity.getModelCheckpoint();
+        response.expandedPrompt = expandedPrompt;
+        response.requestedStems = entity.getRequestedStems();
+        response.submittedAt = entity.getSubmittedAt() == null
+                ? null
+                : LegacyDates.formatPartnerTimestamp(entity.getSubmittedAt());
+        response.queueDepth = queueDepth;
+        response.failureReason = entity.getFailureReason();
         return response;
     }
 
@@ -60,6 +78,10 @@ public class GenerationResponse {
 
     public long getQueueDepth() {
         return queueDepth;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
     }
 
     public TrackResponse getTrack() {

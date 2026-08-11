@@ -63,9 +63,17 @@ GenerationPipeline.render(job, seconds)
 Track persisted, TrackManifest marshalled, job COMPLETED
 ```
 
-Renders are deterministic: the same prompt, seed and checkpoint always produce
-the same samples, which is what makes the pipeline testable and lets the
-duplicate-detection path work on fingerprints.
+Renders are deterministic in `(prompt, seed, checkpoint)`: the same three inputs
+always produce the same samples, which is what makes the pipeline testable and
+lets the duplicate-detection path work on fingerprints. The seed is optional on
+the wire — omit `seed` and the pipeline takes one from the clock, so every call
+renders a fresh track and the fingerprint never matches:
+
+```bash
+# same seed twice -> the second call returns the first call's trackId
+curl -XPOST localhost:8080/v1/generations -H 'Content-Type: application/json' \
+  -d '{"artistHandle":"nightcoder","prompt":"lo-fi, rainy window","previewSeconds":1,"seed":42}'
+```
 
 ## Royalties
 
@@ -94,7 +102,7 @@ java -jar suno-api/target/suno-api-1.8.0-SNAPSHOT.jar
 Run the batch scheduler:
 
 ```bash
-java -cp "suno-batch/target/suno-batch-1.8.0-SNAPSHOT.jar:suno-batch/target/dependency/*" \
+java -cp "suno-batch/target/classes:suno-batch/target/dependency/*" \
   ai.suno.studio.batch.BatchLauncher
 ```
 

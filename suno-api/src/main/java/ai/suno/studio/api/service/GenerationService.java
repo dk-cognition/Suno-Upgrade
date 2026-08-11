@@ -39,7 +39,7 @@ public class GenerationService {
     private final PromptTemplateEngine templateEngine;
     private final ModelRegistry registry;
     private final PlatformSettings settings;
-    private final PromptSanitizer sanitizer = new PromptSanitizer();
+    private final PromptSanitizer sanitizer;
 
     @Autowired
     public GenerationService(CatalogRepository repository, GenerationPipeline pipeline,
@@ -50,10 +50,16 @@ public class GenerationService {
         this.templateEngine = templateEngine;
         this.registry = registry;
         this.settings = settings;
+        this.sanitizer = new PromptSanitizer(settings.maxPromptLength());
+    }
+
+    public GenerationJob submit(String artistHandle, String rawPrompt, String lyrics, int stems, String format) {
+        return submit(artistHandle, rawPrompt, lyrics, stems, format, null);
     }
 
     /** Validates and queues a job, returning the assigned job id. */
-    public GenerationJob submit(String artistHandle, String rawPrompt, String lyrics, int stems, String format) {
+    public GenerationJob submit(String artistHandle, String rawPrompt, String lyrics, int stems, String format,
+                                Long seed) {
         Artist artist = repository.findArtist(artistHandle);
         if (artist == null) {
             throw new IllegalArgumentException("unknown artist: " + artistHandle);
@@ -67,6 +73,7 @@ public class GenerationService {
         }
 
         Prompt prompt = buildPrompt(rawPrompt, lyrics);
+        prompt.setSeed(seed);
         GenerationJob job = new GenerationJob("job_" + UUID.randomUUID().toString().replace("-", ""), artist, prompt);
         job.setRequestedStems(stems);
         job.setRequestedFormat(AudioFormat.fromWireName(format));
@@ -77,12 +84,23 @@ public class GenerationService {
         return job;
     }
 
-    /** Renders a short preview inline and stores the resulting track. */
     public Track renderPreview(String artistHandle, String rawPrompt, int seconds) {
+        return renderPreview(artistHandle, rawPrompt, seconds, null);
+    }
+
+    /**
+     * Renders a short preview inline and stores the resulting track.
+     *
+     * <p>A {@code seed} makes the render reproducible, which is what lets the
+     * fingerprint check below collapse repeat requests onto the track we
+     * already stored. Without one the pipeline seeds itself from the clock and
+     * every call yields a new track.</p>
+     */
+    public Track renderPreview(String artistHandle, String rawPrompt, int seconds, Long seed) {
         if (seconds > MAX_INLINE_SECONDS) {
             throw new IllegalArgumentException("previews are limited to " + MAX_INLINE_SECONDS + " seconds");
         }
-        GenerationJob job = submit(artistHandle, rawPrompt, null, 2, AudioFormat.MP3_128.name());
+        GenerationJob job = submit(artistHandle, rawPrompt, null, 2, AudioFormat.MP3_128.name(), seed);
         Track track = pipeline.render(job, seconds);
 
         Track duplicate = repository.findDuplicate(track.getFingerprint());

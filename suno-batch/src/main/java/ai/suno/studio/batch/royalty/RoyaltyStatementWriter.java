@@ -21,7 +21,7 @@ import ai.suno.studio.domain.RoyaltyLine;
  * seven year audit window. The layout has not changed since 2014:</p>
  *
  * <pre>
- * H|yyyy-MM-dd|line-count|gross-total|artist-total
+ * H|yyyy-MM-dd|line-count|gross-total|artist-total|generatedAt(UTC ISO-8601)
  * D|artistHandle|trackId|title|tier|monetizableStreams|totalStreams|gross|artistAmount
  * T|checksum
  * </pre>

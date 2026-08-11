@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ai.suno.studio.domain.Artist;
 import ai.suno.studio.domain.LicenseTier;
 import ai.suno.studio.persistence.CatalogRepository;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -89,6 +91,42 @@ public class CatalogApiTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.track.sampleRate").value(22050))
                 .andExpect(jsonPath("$.track.format").value("MP3_128"));
+    }
+
+    @Test
+    public void reportsStatusOfAQueuedJob() throws Exception {
+        String queued = mockMvc.perform(post("/v1/generations")
+                        .contentType("application/json")
+                        .content("{\"artistHandle\":\"nightcoder\",\"prompt\":\"orchestral, wide strings\","
+                                + "\"stems\":3}"))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        String jobId = JsonPath.read(queued, "$.jobId");
+
+        mockMvc.perform(get("/v1/generations/" + jobId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobId").value(jobId))
+                .andExpect(jsonPath("$.status").value("QUEUED"))
+                .andExpect(jsonPath("$.requestedStems").value(3))
+                .andExpect(jsonPath("$.submittedAt").isString())
+                .andExpect(jsonPath("$.track").doesNotExist());
+    }
+
+    @Test
+    public void seededPreviewsCollapseOntoTheSameTrack() throws Exception {
+        String body = "{\"artistHandle\":\"nightcoder\",\"prompt\":\"lo-fi, tape hiss\","
+                + "\"previewSeconds\":1,\"seed\":42}";
+        String first = mockMvc.perform(post("/v1/generations").contentType("application/json").content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String second = mockMvc.perform(post("/v1/generations").contentType("application/json").content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        String firstId = JsonPath.read(first, "$.track.trackId");
+        Assert.assertEquals(firstId, JsonPath.read(second, "$.track.trackId"));
+        Assert.assertEquals((String) JsonPath.read(first, "$.track.fingerprint"),
+                JsonPath.read(second, "$.track.fingerprint"));
     }
 
     @Test
