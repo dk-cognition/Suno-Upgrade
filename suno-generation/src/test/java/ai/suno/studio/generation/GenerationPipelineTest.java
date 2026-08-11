@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.List;
 import java.util.Map;
@@ -91,6 +92,19 @@ public class GenerationPipelineTest {
         GenerationJob job = job("lo-fi", 2);
         Track track = pipeline.render(job, 1);
         assertEquals(22050, track.getSampleRate());
+    }
+
+    @Test
+    public void rejectsRendersLongerThanTheConfiguredCeiling() {
+        GenerationPipeline capped = new GenerationPipeline(new ModelRegistry(), new PromptTemplateEngine(), 1, 30);
+        try {
+            capped.render(job("ambient", 2), 31);
+            fail("expected the duration cap to be enforced");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("renders are limited to 30 seconds", expected.getMessage());
+        } finally {
+            capped.shutdown();
+        }
     }
 
     private static GenerationJob job(String promptText, int stems) {

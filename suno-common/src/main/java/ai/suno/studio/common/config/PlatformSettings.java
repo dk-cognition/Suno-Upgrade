@@ -12,6 +12,8 @@ import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang.StringUtils;
 import org.apache.log4j.Logger;
 
+import ai.suno.studio.common.text.PromptSanitizer;
+
 /**
  * Loads {@code suno-platform.properties} from the classpath and exposes typed
  * accessors. Values can be overridden with system properties, which is how the
@@ -100,6 +102,15 @@ public class PlatformSettings {
 
     public int defaultSampleRate() {
         return getInt("suno.render.sampleRate", 44100);
+    }
+
+    /** Longest render the platform accepts, enforced by the generation pipeline. */
+    public int maxRenderDurationSeconds() {
+        return getInt("suno.render.maxDurationSeconds", 240);
+    }
+
+    public int maxPromptLength() {
+        return getInt("suno.prompt.maxLength", PromptSanitizer.MAX_PROMPT_LENGTH);
     }
 
     public String modelBucket() {

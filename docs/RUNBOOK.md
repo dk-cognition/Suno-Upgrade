@@ -8,8 +8,10 @@ curl -s localhost:8080/v1/generations/queue-depth
 ```
 
 `diagnostics` reports the JVM, the loaded checkpoints and the queue depth.
-`/admin/diagnostics/classpath` is the fastest way to confirm which adapter jars a
-worker actually picked up.
+`/admin/diagnostics/classpath` lists the entries the system class loader exposes.
+Note that under the Spring Boot fat jar this is a single entry (the boot jar
+itself) — to see which adapter jars a worker picked up, read `checkpoints` from
+`/admin/diagnostics` instead.
 
 ## The render queue is backing up
 

@@ -80,7 +80,8 @@ public class StudioConfig {
     @Bean
     public GenerationPipeline generationPipeline(ModelRegistry registry, PromptTemplateEngine templateEngine,
                                                  PlatformSettings settings) {
-        pipeline = new GenerationPipeline(registry, templateEngine, settings.maxConcurrentRenders());
+        pipeline = new GenerationPipeline(registry, templateEngine, settings.maxConcurrentRenders(),
+                settings.maxRenderDurationSeconds());
         return pipeline;
     }
 

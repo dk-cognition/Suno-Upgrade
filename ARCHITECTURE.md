@@ -108,7 +108,7 @@ rather than the JPA starter, so the DAOs keep their native sessions.
 | Endpoint | Purpose |
 | --- | --- |
 | `POST /v1/generations` | Queue a render, or render a preview inline when `previewSeconds` is set |
-| `GET /v1/generations/{jobId}` | Job progress |
+| `GET /v1/generations/{jobId}` | Job status, checkpoint and — once a worker completes the job — the resulting track |
 | `GET /v1/generations/expand` | Show the expanded prompt (prompt-engineering aid) |
 | `GET /v1/tracks/{trackId}` | Catalog read |
 | `GET /v1/tracks/trending` | Trending window |
@@ -147,10 +147,10 @@ tests in `RoyaltyRunTest`.
 | --- | --- |
 | `suno.render.maxConcurrent` | Size of the render pool |
 | `suno.render.sampleRate` | Sample rate used to filter usable checkpoints |
-| `suno.render.maxDurationSeconds` | Longest render the platform accepts |
+| `suno.render.maxDurationSeconds` | Longest render `GenerationPipeline` accepts (previews are additionally capped at `GenerationService.MAX_INLINE_SECONDS`) |
 | `suno.model.bucket` | Object-store bucket holding the checkpoints |
 | `suno.model.adapters` | Extra adapter class names to load reflectively |
 | `suno.prompt.scripting.enabled` | Whether prompt scripts are evaluated |
-| `suno.prompt.maxLength` | Prompt truncation limit |
+| `suno.prompt.maxLength` | Length `PromptSanitizer` truncates prompts to |
 | `suno.royalty.outputDirectory` | Where statements are written |
 | `suno.royalty.partnerEndpoint` | Collecting society SOAP endpoint |

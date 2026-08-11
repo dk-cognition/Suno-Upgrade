@@ -11,6 +11,7 @@ public class GenerationRequest {
     private int stems = 2;
     private String format = "MP3_320";
     private Integer previewSeconds;
+    private Long seed;
 
     public String getArtistHandle() {
         return artistHandle;
@@ -58,6 +59,14 @@ public class GenerationRequest {
 
     public void setPreviewSeconds(Integer previewSeconds) {
         this.previewSeconds = previewSeconds;
+    }
+
+    public Long getSeed() {
+        return seed;
+    }
+
+    public void setSeed(Long seed) {
+        this.seed = seed;
     }
 
     public boolean isPreview() {

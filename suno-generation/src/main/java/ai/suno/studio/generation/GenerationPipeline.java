@@ -47,6 +47,9 @@ public class GenerationPipeline {
 
     private static final Logger LOG = Logger.getLogger(GenerationPipeline.class);
 
+    /** Fallback for {@code suno.render.maxDurationSeconds}. */
+    public static final int DEFAULT_MAX_DURATION_SECONDS = 240;
+
     /** Stems rendered for each requested stem count, in mix order. */
     private static final String[] STEM_ORDER = { "drums", "bass", "vocals", "keys", "guitar", "fx" };
 
@@ -55,10 +58,17 @@ public class GenerationPipeline {
     private final MasteringChain masteringChain;
     private final AudioFingerprint fingerprinter;
     private final ExecutorService renderPool;
+    private final int maxDurationSeconds;
 
     public GenerationPipeline(ModelRegistry registry, PromptTemplateEngine templateEngine, int maxConcurrentStems) {
+        this(registry, templateEngine, maxConcurrentStems, DEFAULT_MAX_DURATION_SECONDS);
+    }
+
+    public GenerationPipeline(ModelRegistry registry, PromptTemplateEngine templateEngine, int maxConcurrentStems,
+                              int maxDurationSeconds) {
         this.registry = registry;
         this.templateEngine = templateEngine;
+        this.maxDurationSeconds = maxDurationSeconds;
         this.masteringChain = new MasteringChain();
         this.fingerprinter = new AudioFingerprint();
         this.renderPool = Executors.newFixedThreadPool(maxConcurrentStems,
@@ -67,6 +77,12 @@ public class GenerationPipeline {
 
     /** Renders the job, mutating its status and attaching the resulting track. */
     public Track render(GenerationJob job, int durationSeconds) {
+        if (durationSeconds <= 0) {
+            throw new IllegalArgumentException("durationSeconds must be positive");
+        }
+        if (durationSeconds > maxDurationSeconds) {
+            throw new IllegalArgumentException("renders are limited to " + maxDurationSeconds + " seconds");
+        }
         Prompt prompt = job.getPrompt();
         Map<String, Object> context = new HashMap<String, Object>();
         context.put("durationSeconds", Integer.valueOf(durationSeconds));
