@@ -69,12 +69,11 @@ public class GenerationJobDao extends BaseDao<GenerationJobEntity> {
             query.select(root)
                     .where(cb.equal(root.get("status"), JobStatus.QUEUED))
                     .orderBy(cb.asc(root.get("submittedAt")));
-            GenerationJobEntity job = session.createQuery(query)
+            List<GenerationJobEntity> results = session.createQuery(query)
                     .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                     .setMaxResults(1)
-                    .getResultStream()
-                    .findFirst()
-                    .orElse(null);
+                    .getResultList();
+            GenerationJobEntity job = results.isEmpty() ? null : results.get(0);
             if (job == null) {
                 tx.commit();
                 return null;
@@ -117,7 +116,10 @@ public class GenerationJobDao extends BaseDao<GenerationJobEntity> {
             CriteriaQuery<GenerationJobEntity> query = cb.createQuery(GenerationJobEntity.class);
             Root<GenerationJobEntity> root = query.from(GenerationJobEntity.class);
             query.select(root).where(cb.equal(root.get("jobId"), jobId));
-            List<GenerationJobEntity> results = session.createQuery(query).setMaxResults(1).getResultList();
+            List<GenerationJobEntity> results = session.createQuery(query)
+                    .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                    .setMaxResults(1)
+                    .getResultList();
             GenerationJobEntity job = results.isEmpty() ? null : results.get(0);
             if (job == null) {
                 throw new IllegalArgumentException("no such job: " + jobId);

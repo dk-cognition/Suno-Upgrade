@@ -20,10 +20,6 @@ if [ ! -x "$JDK17/bin/javac" ]; then
 fi
 
 MVN="${MAVEN:-mvn}"
-if ! command -v "$MVN" >/dev/null 2>&1 \
-        && [ -x /home/ubuntu/tools/maven/bin/mvn ]; then
-  MVN=/home/ubuntu/tools/maven/bin/mvn
-fi
 if ! command -v "$MVN" >/dev/null 2>&1 && [ ! -x "$MVN" ]; then
   echo "Maven executable not found: $MVN" >&2
   exit 2

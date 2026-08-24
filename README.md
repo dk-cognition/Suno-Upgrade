@@ -21,7 +21,7 @@ migration inventory and its resolution are recorded in
           v                      |                     v
   +---------------+     +--------+-------+     +---------------+
   |suno-generation|---->| suno-persistence|--->|  H2 / Postgres|
-  | Java rules + DSP |   | Hibernate 6     |    |    catalog    |
+  | Java rules      |   | Hibernate 6     |    |    catalog    |
   +-------+-------+     +----------------+     +---------------+
           |
           v
