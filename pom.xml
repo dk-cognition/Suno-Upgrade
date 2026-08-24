@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Suno Studio - legacy backend platform (Java 8).
+  Suno Studio - legacy backend platform.
 
-  NOTE FOR MAINTAINERS: this build is pinned to Java 8. Every plugin and
-  dependency version below was last refreshed in 2018 and is intentionally
-  frozen because several modules depend on JDK-internal APIs that were
-  removed or encapsulated in later JDKs. See docs/MIGRATION.md.
+  NOTE FOR MAINTAINERS: dependency versions below are intentionally frozen
+  because several modules retain the legacy framework stack. See
+  docs/MIGRATION.md.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -34,9 +33,7 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <java.version>1.8</java.version>
-    <maven.compiler.source>1.8</maven.compiler.source>
-    <maven.compiler.target>1.8</maven.compiler.target>
+    <maven.compiler.release>17</maven.compiler.release>
 
     <spring.boot.version>1.5.22.RELEASE</spring.boot.version>
     <hibernate.version>5.2.18.Final</hibernate.version>
@@ -52,6 +49,10 @@
     <h2.version>1.4.196</h2.version>
     <junit.version>4.12</junit.version>
     <mockito.version>1.10.19</mockito.version>
+    <jakarta.xml.bind.version>4.0.2</jakarta.xml.bind.version>
+    <jaxb.runtime.version>4.0.5</jaxb.runtime.version>
+    <jakarta.xml.soap.version>3.0.2</jakarta.xml.soap.version>
+    <saaj.impl.version>3.0.4</saaj.impl.version>
   </properties>
 
   <dependencyManagement>
@@ -135,6 +136,26 @@
         <artifactId>h2</artifactId>
         <version>${h2.version}</version>
       </dependency>
+      <dependency>
+        <groupId>jakarta.xml.bind</groupId>
+        <artifactId>jakarta.xml.bind-api</artifactId>
+        <version>${jakarta.xml.bind.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-runtime</artifactId>
+        <version>${jaxb.runtime.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>jakarta.xml.soap</groupId>
+        <artifactId>jakarta.xml.soap-api</artifactId>
+        <version>${jakarta.xml.soap.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.sun.xml.messaging.saaj</groupId>
+        <artifactId>saaj-impl</artifactId>
+        <version>${saaj.impl.version}</version>
+      </dependency>
 
       <dependency>
         <groupId>junit</groupId>
@@ -164,20 +185,15 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-compiler-plugin</artifactId>
-          <version>3.7.0</version>
+          <version>3.13.0</version>
           <configuration>
-            <source>${maven.compiler.source}</source>
-            <target>${maven.compiler.target}</target>
-            <!-- Required: several modules compile against sun.* / rt.jar internals. -->
-            <compilerArgs>
-              <arg>-XDignore.symbol.file</arg>
-            </compilerArgs>
+            <release>${maven.compiler.release}</release>
           </configuration>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
-          <version>2.20.1</version>
+          <version>3.2.5</version>
         </plugin>
         <plugin>
           <groupId>org.springframework.boot</groupId>

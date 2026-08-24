@@ -69,5 +69,6 @@ older than a day.
 
 ## JVM flags
 
-The deploy scripts still pass `-XX:+UseParNewGC` and `-XX:PermSize`. Those are
-Java 8 only — see `docs/MIGRATION.md` C6 before touching the JDK on a node.
+The platform runs on JDK 17 with the G1 garbage collector defaults. The
+Java 8-only `-XX:+UseParNewGC`, `-XX:PermSize` and `-Xbootclasspath/p` flags
+are gone.

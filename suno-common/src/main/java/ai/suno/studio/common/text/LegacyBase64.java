@@ -1,10 +1,7 @@
 package ai.suno.studio.common.text;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-
-import sun.misc.BASE64Decoder;
-import sun.misc.BASE64Encoder;
+import java.util.Base64;
 
 /**
  * Base64 helpers used when signing render manifests and when embedding small
@@ -16,9 +13,6 @@ import sun.misc.BASE64Encoder;
  */
 public final class LegacyBase64 {
 
-    private static final BASE64Encoder ENCODER = new BASE64Encoder();
-    private static final BASE64Decoder DECODER = new BASE64Decoder();
-
     private LegacyBase64() {
     }
 
@@ -27,38 +21,22 @@ public final class LegacyBase64 {
         if (raw == null) {
             return null;
         }
-        synchronized (ENCODER) {
-            return ENCODER.encode(raw);
-        }
+        return Base64.getMimeEncoder().encodeToString(raw);
     }
 
     /** Encodes bytes and strips the line separators inserted by the encoder. */
     public static String encodeSingleLine(byte[] raw) {
-        String encoded = encode(raw);
-        if (encoded == null) {
+        if (raw == null) {
             return null;
         }
-        StringBuffer buffer = new StringBuffer(encoded.length());
-        for (int i = 0; i < encoded.length(); i++) {
-            char c = encoded.charAt(i);
-            if (c != '\r' && c != '\n') {
-                buffer.append(c);
-            }
-        }
-        return buffer.toString();
+        return Base64.getEncoder().encodeToString(raw);
     }
 
     public static byte[] decode(String encoded) {
         if (encoded == null) {
             return null;
         }
-        try {
-            synchronized (DECODER) {
-                return DECODER.decodeBuffer(encoded);
-            }
-        } catch (IOException e) {
-            throw new IllegalArgumentException("not valid base64: " + encoded, e);
-        }
+        return Base64.getMimeDecoder().decode(encoded);
     }
 
     /**

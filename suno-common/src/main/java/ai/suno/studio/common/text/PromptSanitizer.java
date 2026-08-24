@@ -41,7 +41,7 @@ public class PromptSanitizer {
         String work = StringEscapeUtils.unescapeHtml(rawPrompt);
         work = work.replaceAll("[\\p{Cntrl}]", " ");
         work = work.replaceAll("\\s+", " ");
-        work = StringUtils.abbreviate(work, maxLength);
+        work = abbreviateCodePoints(work, maxLength);
         return work.trim();
     }
 
@@ -92,6 +92,17 @@ public class PromptSanitizer {
                 title.append(" / ");
             }
         }
-        return StringUtils.abbreviate(title.toString(), 80);
+        return abbreviateCodePoints(title.toString(), 80);
+    }
+
+    private static String abbreviateCodePoints(String value, int maxLength) {
+        if (maxLength < 4) {
+            throw new IllegalArgumentException("Minimum abbreviation width is 4");
+        }
+        if (value.codePointCount(0, value.length()) <= maxLength) {
+            return value;
+        }
+        int end = value.offsetByCodePoints(0, maxLength - 3);
+        return value.substring(0, end) + "...";
     }
 }

@@ -43,6 +43,10 @@ public abstract class AbstractModelAdapter implements ModelAdapter {
         double gain = stemGain(stem) * (0.9d + random.nextDouble() * 0.1d);
         short[] pcm = new short[samples];
         for (int i = 0; i < samples; i++) {
+            if ((i & 4095) == 0 && Thread.interrupted()) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("synthesis interrupted for stem " + stem);
+            }
             double t = (double) i / (double) nativeSampleRate();
             double value = 0.0d;
             for (int partial = 1; partial <= partials(); partial++) {

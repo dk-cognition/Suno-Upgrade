@@ -1,5 +1,6 @@
 package ai.suno.studio.common.reflect;
 
+import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.ArrayList;
@@ -19,13 +20,21 @@ public class ClasspathInspector {
 
     private static final Logger LOG = Logger.getLogger(ClasspathInspector.class);
 
+    private AdapterClassLoader adapterClassLoader;
+    private final List<URL> adapterUrls = new ArrayList<URL>();
+
     /** Every jar and directory visible to the system class loader. */
     public List<String> listClasspathEntries() {
         List<String> entries = new ArrayList<String>();
-        URLClassLoader systemLoader = (URLClassLoader) ClassLoader.getSystemClassLoader();
-        URL[] urls = systemLoader.getURLs();
-        for (int i = 0; i < urls.length; i++) {
-            entries.add(urls[i].getFile());
+        String classpath = System.getProperty("java.class.path");
+        if (classpath == null) {
+            return entries;
+        }
+        String[] paths = classpath.split(java.util.regex.Pattern.quote(File.pathSeparator));
+        for (int i = 0; i < paths.length; i++) {
+            if (paths[i].length() > 0) {
+                entries.add(paths[i]);
+            }
         }
         return entries;
     }
@@ -34,6 +43,12 @@ public class ClasspathInspector {
     public List<String> listModelAdapterJars() {
         List<String> adapters = new ArrayList<String>();
         List<String> entries = listClasspathEntries();
+        for (int i = 0; i < adapterUrls.size(); i++) {
+            String entry = adapterUrls.get(i).getFile();
+            if (entry.length() > 0) {
+                entries.add(entry);
+            }
+        }
         for (int i = 0; i < entries.size(); i++) {
             String entry = entries.get(i);
             if (entry.indexOf("suno-adapter-") >= 0 && entry.endsWith(".jar")) {
@@ -45,16 +60,31 @@ public class ClasspathInspector {
     }
 
     /** Adds a jar produced at runtime by the adapter downloader. */
-    public void appendToSystemClasspath(URL jarUrl) {
-        try {
-            URLClassLoader systemLoader = (URLClassLoader) ClassLoader.getSystemClassLoader();
-            java.lang.reflect.Method addUrl =
-                    URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
-            addUrl.setAccessible(true);
-            addUrl.invoke(systemLoader, jarUrl);
-            LOG.info("appended " + jarUrl + " to the system classpath");
-        } catch (Exception e) {
-            throw new IllegalStateException("cannot extend the system classpath with " + jarUrl, e);
+    public ClassLoader addAdapterJar(URL jarUrl) {
+        if (adapterClassLoader == null) {
+            adapterClassLoader = new AdapterClassLoader(getClass().getClassLoader());
+        }
+        adapterClassLoader.addURL(jarUrl);
+        adapterUrls.add(jarUrl);
+        LOG.info("added " + jarUrl + " to the adapter classpath");
+        return adapterClassLoader;
+    }
+
+    public ClassLoader adapterClassLoader() {
+        if (adapterClassLoader == null) {
+            adapterClassLoader = new AdapterClassLoader(getClass().getClassLoader());
+        }
+        return adapterClassLoader;
+    }
+
+    private static class AdapterClassLoader extends URLClassLoader {
+
+        AdapterClassLoader(ClassLoader parent) {
+            super(new URL[0], parent);
+        }
+
+        public void addURL(URL url) {
+            super.addURL(url);
         }
     }
 }

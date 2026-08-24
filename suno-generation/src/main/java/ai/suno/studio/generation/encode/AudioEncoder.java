@@ -4,6 +4,8 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.List;
 
 import javax.sound.sampled.AudioFileFormat;
 import javax.sound.sampled.AudioInputStream;
@@ -74,25 +76,27 @@ public class AudioEncoder {
         return out;
     }
 
-    String commandFor(AudioFormat format, File source, File target) {
+    List<String> commandFor(AudioFormat format, File source, File target) {
         if (format == AudioFormat.MP3_320) {
-            return encoderDirectory + "/lame -b 320 " + source.getAbsolutePath() + " " + target.getAbsolutePath();
+            return Arrays.asList(encoderDirectory + "/lame", "-b", "320",
+                    source.getAbsolutePath(), target.getAbsolutePath());
         }
         if (format == AudioFormat.MP3_128) {
-            return encoderDirectory + "/lame -b 128 " + source.getAbsolutePath() + " " + target.getAbsolutePath();
+            return Arrays.asList(encoderDirectory + "/lame", "-b", "128",
+                    source.getAbsolutePath(), target.getAbsolutePath());
         }
         if (format == AudioFormat.OGG) {
-            return encoderDirectory + "/oggenc -q 6 -o " + target.getAbsolutePath() + " "
-                    + source.getAbsolutePath();
+            return Arrays.asList(encoderDirectory + "/oggenc", "-q", "6", "-o",
+                    target.getAbsolutePath(), source.getAbsolutePath());
         }
         throw new IllegalArgumentException("no encoder configured for " + format);
     }
 
-    private void runEncoder(String command) {
+    private void runEncoder(List<String> command) {
         LOG.info("running encoder: " + command);
         Process process = null;
         try {
-            process = Runtime.getRuntime().exec(command);
+            process = new ProcessBuilder(command).start();
             String stderr = IOUtils.toString(process.getErrorStream());
             int exitCode = process.waitFor();
             if (exitCode != 0) {
