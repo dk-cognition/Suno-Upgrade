@@ -5,6 +5,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.apache.log4j.Logger;
 
@@ -30,7 +31,7 @@ public class ClasspathInspector {
         if (classpath == null) {
             return entries;
         }
-        String[] paths = classpath.split(java.util.regex.Pattern.quote(File.pathSeparator));
+        String[] paths = classpath.split(Pattern.quote(File.pathSeparator));
         for (int i = 0; i < paths.length; i++) {
             if (paths[i].length() > 0) {
                 entries.add(paths[i]);

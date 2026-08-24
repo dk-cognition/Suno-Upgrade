@@ -1,6 +1,6 @@
 # ADR 0004 — Track manifests and royalty statements stay XML
 
-- Status: accepted (2014-09, revisited 2018-02)
+- Status: superseded by the JDK 17 migration (Jakarta XML APIs, 2026-08)
 - Affects: `suno-domain`, `suno-generation`, `suno-batch`
 
 ## Context
@@ -11,9 +11,9 @@ SOAP endpoint whose WSDL has not changed since 2011. Neither party will accept J
 
 ## Decision
 
-- `TrackManifest` / `StemDescriptor` are annotated with `javax.xml.bind`
-  annotations and marshalled by `ManifestMarshaller`, using the JAXB implementation
-  bundled with the JDK (no dependency needed on Java 8).
+- `TrackManifest` / `StemDescriptor` are annotated with Jakarta XML Bind
+  annotations and marshalled by `ManifestMarshaller`, using the managed JAXB
+  API and runtime dependencies.
 - Royalty statements are assembled as SAAJ `SOAPMessage`s in
   `RoyaltyReportingSoapClient` and posted with `SOAPConnection`.
 - The finance ledger separately consumes the pipe-separated statement file, whose
@@ -21,7 +21,5 @@ SOAP endpoint whose WSDL has not changed since 2011. Neither party will accept J
 
 ## Consequences
 
-- No third-party XML dependency on Java 8.
-- That is exactly why it breaks later: JAXB and SAAJ were removed from the JDK in
-  11 (JEP 320), so the migration has to add the Jakarta artifacts explicitly and
-  move the imports — see `docs/MIGRATION.md` A2/A3.
+- The Jakarta API and implementation dependencies keep the external XML and SOAP
+  contracts stable on JDK 17.

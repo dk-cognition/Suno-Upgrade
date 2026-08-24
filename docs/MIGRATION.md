@@ -1,5 +1,18 @@
 # Java 8 → 17 migration inventory
 
+> **Status: landed on the JDK 17 baseline.** The migration was completed in
+> follow-up work on this branch: A1 replaced internal Base64 with
+> `java.util.Base64`; A2/A3 moved JAXB and SAAJ to Jakarta dependencies; A4
+> set the compiler release to 17. B1 replaced system-loader casting, B2
+> removed inaccessible diagnostics, B3/B4 ported prompt rules to Java and
+> removed Nashorn, B5 replaced Unsafe with a direct buffer, B6 made rendering
+> interrupt-aware, B7 moved to `WebMvcConfigurer`, and B8 upgraded Spring Boot
+> to 3.3.4 and Hibernate to 6.5.x. C1 ported the DAOs to JPA
+> `CriteriaQuery`, C2 preserved royalty calculations, C3 retained the partner
+> date format, C4 truncates by code point, C5 uses `ProcessBuilder`, and C6
+> documents the JDK 17/G1 defaults in `docs/RUNBOOK.md` because this repository
+> has no deploy scripts. The inventory below is retained as historical context.
+
 This is the working list of everything that has to change to run Suno Studio on
 JDK 17. It is grouped by failure mode, because that determines when you find out:
 
@@ -9,7 +22,7 @@ runtime failure        ->  starts fine, throws on the first request
 silent behaviour change->  no error at all; caught by tests or by finance
 ```
 
-Reproduce the current state with:
+Run the completed validation gate with:
 
 ```bash
 ./tools/verify-jdk17.sh
@@ -68,9 +81,8 @@ all. Once A1 lands it can go.
 Steps 1–7 are individually shippable on the current framework stack; step 8 is the
 one that needs a coordinated deploy.
 
-## What already works on 17
+## What is verified on 17
 
-Worth knowing so the migration is not over-scoped: the domain model, the DSP code
-(`StemMixer`, `MasteringChain`, `WaveformStatistics`), the fingerprinting maths,
-the Quartz scheduling, and every DAO query compile unchanged. Only the seven files
-in the tables above touch removed APIs.
+The domain model, DSP code (`StemMixer`, `MasteringChain`,
+`WaveformStatistics`), fingerprinting maths, Quartz scheduling, and all DAO
+queries are covered by the full JDK 17 build and test suite.

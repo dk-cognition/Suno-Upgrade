@@ -3,13 +3,14 @@ package ai.suno.studio.persistence.dao;
 import java.util.Date;
 import java.util.List;
 
-import org.hibernate.Criteria;
-import org.hibernate.LockOptions;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
-import org.hibernate.criterion.Order;
-import org.hibernate.criterion.Restrictions;
+
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 
 import ai.suno.studio.domain.JobStatus;
 import ai.suno.studio.persistence.entity.GenerationJobEntity;
@@ -27,9 +28,12 @@ public class GenerationJobDao extends BaseDao<GenerationJobEntity> {
     public GenerationJobEntity findByJobId(String jobId) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.eq("jobId", jobId));
-            return unique(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<GenerationJobEntity> query = cb.createQuery(GenerationJobEntity.class);
+            Root<GenerationJobEntity> root = query.from(GenerationJobEntity.class);
+            query.select(root).where(cb.equal(root.get("jobId"), jobId));
+            List<GenerationJobEntity> results = session.createQuery(query).setMaxResults(1).getResultList();
+            return results.isEmpty() ? null : results.get(0);
         } finally {
             session.close();
         }
@@ -38,11 +42,13 @@ public class GenerationJobDao extends BaseDao<GenerationJobEntity> {
     public List<GenerationJobEntity> findByStatus(JobStatus status, int limit) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.eq("status", status));
-            criteria.addOrder(Order.asc("submittedAt"));
-            criteria.setMaxResults(limit);
-            return list(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<GenerationJobEntity> query = cb.createQuery(GenerationJobEntity.class);
+            Root<GenerationJobEntity> root = query.from(GenerationJobEntity.class);
+            query.select(root)
+                    .where(cb.equal(root.get("status"), status))
+                    .orderBy(cb.asc(root.get("submittedAt")));
+            return session.createQuery(query).setMaxResults(limit).getResultList();
         } finally {
             session.close();
         }
@@ -57,19 +63,25 @@ public class GenerationJobDao extends BaseDao<GenerationJobEntity> {
         Transaction tx = null;
         try {
             tx = session.beginTransaction();
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.eq("status", JobStatus.QUEUED));
-            criteria.addOrder(Order.asc("submittedAt"));
-            criteria.setMaxResults(1);
-            GenerationJobEntity job = unique(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<GenerationJobEntity> query = cb.createQuery(GenerationJobEntity.class);
+            Root<GenerationJobEntity> root = query.from(GenerationJobEntity.class);
+            query.select(root)
+                    .where(cb.equal(root.get("status"), JobStatus.QUEUED))
+                    .orderBy(cb.asc(root.get("submittedAt")));
+            GenerationJobEntity job = session.createQuery(query)
+                    .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                    .setMaxResults(1)
+                    .getResultStream()
+                    .findFirst()
+                    .orElse(null);
             if (job == null) {
                 tx.commit();
                 return null;
             }
-            session.buildLockRequest(LockOptions.UPGRADE).lock(job);
             job.setStatus(JobStatus.RENDERING);
             job.setStartedAt(new Date());
-            session.update(job);
+            session.merge(job);
             tx.commit();
             log.info("worker " + workerId + " claimed job " + job.getJobId());
             return job;
@@ -85,11 +97,12 @@ public class GenerationJobDao extends BaseDao<GenerationJobEntity> {
     public List<GenerationJobEntity> findStale(Date cutoff) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.in("status",
-                    new JobStatus[] { JobStatus.RENDERING, JobStatus.MASTERING }));
-            criteria.add(Restrictions.lt("startedAt", cutoff));
-            return list(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<GenerationJobEntity> query = cb.createQuery(GenerationJobEntity.class);
+            Root<GenerationJobEntity> root = query.from(GenerationJobEntity.class);
+            query.select(root).where(root.get("status").in(JobStatus.RENDERING, JobStatus.MASTERING),
+                    cb.lessThan(root.get("startedAt"), cutoff));
+            return session.createQuery(query).getResultList();
         } finally {
             session.close();
         }
@@ -100,17 +113,19 @@ public class GenerationJobDao extends BaseDao<GenerationJobEntity> {
         Transaction tx = null;
         try {
             tx = session.beginTransaction();
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.eq("jobId", jobId));
-            GenerationJobEntity job = unique(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<GenerationJobEntity> query = cb.createQuery(GenerationJobEntity.class);
+            Root<GenerationJobEntity> root = query.from(GenerationJobEntity.class);
+            query.select(root).where(cb.equal(root.get("jobId"), jobId));
+            List<GenerationJobEntity> results = session.createQuery(query).setMaxResults(1).getResultList();
+            GenerationJobEntity job = results.isEmpty() ? null : results.get(0);
             if (job == null) {
                 throw new IllegalArgumentException("no such job: " + jobId);
             }
-            session.buildLockRequest(LockOptions.UPGRADE).lock(job);
             job.setStatus(JobStatus.FAILED);
             job.setFailureReason(reason);
             job.setFinishedAt(new Date());
-            session.update(job);
+            session.merge(job);
             tx.commit();
         } catch (RuntimeException e) {
             rollback(tx);
@@ -123,11 +138,11 @@ public class GenerationJobDao extends BaseDao<GenerationJobEntity> {
     public long countQueued() {
         Session session = openSession();
         try {
-            Number count = (Number) criteria(session)
-                    .add(Restrictions.eq("status", JobStatus.QUEUED))
-                    .setProjection(org.hibernate.criterion.Projections.rowCount())
-                    .uniqueResult();
-            return count == null ? 0L : count.longValue();
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<Long> query = cb.createQuery(Long.class);
+            Root<GenerationJobEntity> root = query.from(GenerationJobEntity.class);
+            query.select(cb.count(root)).where(cb.equal(root.get("status"), JobStatus.QUEUED));
+            return session.createQuery(query).getSingleResult().longValue();
         } finally {
             session.close();
         }

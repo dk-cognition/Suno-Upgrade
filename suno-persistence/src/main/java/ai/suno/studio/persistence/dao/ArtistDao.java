@@ -1,12 +1,14 @@
 package ai.suno.studio.persistence.dao;
 
 import java.util.List;
+import java.util.Locale;
 
-import org.hibernate.Criteria;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
-import org.hibernate.criterion.Order;
-import org.hibernate.criterion.Restrictions;
+
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 
 import ai.suno.studio.domain.LicenseTier;
 import ai.suno.studio.persistence.entity.ArtistEntity;
@@ -23,9 +25,12 @@ public class ArtistDao extends BaseDao<ArtistEntity> {
     public ArtistEntity findByHandle(String handle) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.eq("handle", handle));
-            return unique(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<ArtistEntity> query = cb.createQuery(ArtistEntity.class);
+            Root<ArtistEntity> root = query.from(ArtistEntity.class);
+            query.select(root).where(cb.equal(root.get("handle"), handle));
+            List<ArtistEntity> results = session.createQuery(query).setMaxResults(1).getResultList();
+            return results.isEmpty() ? null : results.get(0);
         } finally {
             session.close();
         }
@@ -34,11 +39,14 @@ public class ArtistDao extends BaseDao<ArtistEntity> {
     public List<ArtistEntity> findByTier(LicenseTier tier) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.eq("licenseTier", tier));
-            criteria.add(Restrictions.eq("suspended", Boolean.FALSE));
-            criteria.addOrder(Order.asc("handle"));
-            return list(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<ArtistEntity> query = cb.createQuery(ArtistEntity.class);
+            Root<ArtistEntity> root = query.from(ArtistEntity.class);
+            query.select(root)
+                    .where(cb.equal(root.get("licenseTier"), tier),
+                            cb.equal(root.get("suspended"), Boolean.FALSE))
+                    .orderBy(cb.asc(root.get("handle")));
+            return session.createQuery(query).getResultList();
         } finally {
             session.close();
         }
@@ -48,11 +56,14 @@ public class ArtistDao extends BaseDao<ArtistEntity> {
     public List<ArtistEntity> findMonetizedArtists() {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.ne("licenseTier", LicenseTier.FREE));
-            criteria.add(Restrictions.eq("suspended", Boolean.FALSE));
-            criteria.addOrder(Order.asc("id"));
-            return list(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<ArtistEntity> query = cb.createQuery(ArtistEntity.class);
+            Root<ArtistEntity> root = query.from(ArtistEntity.class);
+            query.select(root)
+                    .where(cb.notEqual(root.get("licenseTier"), LicenseTier.FREE),
+                            cb.equal(root.get("suspended"), Boolean.FALSE))
+                    .orderBy(cb.asc(root.get("id")));
+            return session.createQuery(query).getResultList();
         } finally {
             session.close();
         }
@@ -61,10 +72,12 @@ public class ArtistDao extends BaseDao<ArtistEntity> {
     public List<ArtistEntity> searchByDisplayName(String fragment) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.ilike("displayName", "%" + fragment + "%"));
-            criteria.setMaxResults(50);
-            return list(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<ArtistEntity> query = cb.createQuery(ArtistEntity.class);
+            Root<ArtistEntity> root = query.from(ArtistEntity.class);
+            query.select(root).where(cb.like(cb.lower(root.get("displayName")),
+                    "%" + fragment.toLowerCase(Locale.ROOT) + "%"));
+            return session.createQuery(query).setMaxResults(50).getResultList();
         } finally {
             session.close();
         }

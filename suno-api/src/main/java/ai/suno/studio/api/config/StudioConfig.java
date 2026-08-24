@@ -2,8 +2,8 @@ package ai.suno.studio.api.config;
 
 import java.util.Properties;
 
-import javax.annotation.PostConstruct;
-import javax.annotation.PreDestroy;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 
 import org.apache.log4j.Logger;
 import org.hibernate.SessionFactory;
@@ -22,8 +22,7 @@ import ai.suno.studio.persistence.HibernateSessionFactory;
  * Wires the platform components into the Spring context.
  *
  * <p>Hibernate is bootstrapped by our own factory rather than by Spring Boot's
- * JPA auto-configuration, because the DAOs are written against the native
- * Hibernate {@code Criteria} API.</p>
+ * JPA auto-configuration.</p>
  */
 @Configuration
 public class StudioConfig {

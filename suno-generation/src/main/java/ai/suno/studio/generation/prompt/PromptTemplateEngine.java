@@ -7,14 +7,8 @@ import java.util.Map;
 
 import ai.suno.studio.domain.Prompt;
 
-/**
- * Expands a user prompt into the structured instruction the model expects.
- *
- */
+/** Expands a user prompt into the structured instruction the model expects. */
 public class PromptTemplateEngine {
-
-    public PromptTemplateEngine() {
-    }
 
     public String expand(Prompt prompt, Map<String, Object> context) {
         List<String> styleTags = prompt.getStyleTags();

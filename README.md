@@ -5,10 +5,9 @@ platform expands it into a model instruction, renders the stems, masters a
 mixdown, publishes the track to the catalog, and pays the artist for the streams
 it earns.
 
-This repository is the **Java 8 era** implementation of that platform, frozen
-before the Java 17 migration. Everything here builds and passes its tests on JDK
-8 and is expected to break on JDK 17 — see [docs/MIGRATION.md](docs/MIGRATION.md)
-for the inventory of what breaks and why.
+This repository runs on **Java 17** with Spring Boot 3 and Hibernate 6. The
+migration inventory and its resolution are recorded in
+[docs/MIGRATION.md](docs/MIGRATION.md).
 
 ```
         prompt                                                    statement
@@ -16,13 +15,13 @@ for the inventory of what breaks and why.
           v                                                           |
   +---------------+     +----------------+     +---------------+   +--------+
   |   suno-api    |---->|   suno-domain  |<----| suno-batch    |-->| finance|
-  | Spring Boot 1 |     | model + JAXB   |     | Quartz nightly|   | ledger |
+  | Spring Boot 3 |     | model + JAXB   |     | Quartz nightly|   | ledger |
   +-------+-------+     +--------+-------+     +-------+-------+   +--------+
           |                      ^                     |
           v                      |                     v
   +---------------+     +--------+-------+     +---------------+
   |suno-generation|---->| suno-persistence|--->|  H2 / Postgres|
-  | Nashorn + DSP |     | Hibernate 5.2   |    |    catalog    |
+  | Java rules + DSP |   | Hibernate 6     |    |    catalog    |
   +-------+-------+     +----------------+     +---------------+
           |
           v
@@ -35,11 +34,11 @@ for the inventory of what breaks and why.
 
 | Module | What lives there |
 | --- | --- |
-| `suno-common` | Cross-cutting utilities: audio fingerprinting, off-heap sample buffers, Base64, date handling, render workspaces, platform settings |
+| `suno-common` | Cross-cutting utilities: audio fingerprinting, direct sample buffers, Base64, date handling, render workspaces, platform settings |
 | `suno-domain` | Prompts, tracks, artists, jobs, play events, royalty lines, and the JAXB track manifest |
-| `suno-persistence` | Hibernate entities, classic `Criteria` DAOs, and the `CatalogRepository` facade |
-| `suno-generation` | Nashorn prompt templating, model adapters, stem mixing, mastering, encoding, royalty SOAP client |
-| `suno-api` | Spring Boot 1.5 REST tier: catalog, generation, artists, diagnostics |
+| `suno-persistence` | Hibernate entities, JPA Criteria DAOs, and the `CatalogRepository` facade |
+| `suno-generation` | Java prompt templating, model adapters, stem mixing, mastering, encoding, royalty SOAP client |
+| `suno-api` | Spring Boot 3 REST tier: catalog, generation, artists, diagnostics |
 | `suno-batch` | Quartz jobs: play-count rollup, nightly royalty statement, stale render janitor |
 
 ## Request flow
@@ -48,17 +47,17 @@ for the inventory of what breaks and why.
 POST /v1/generations
     |
     | 1. PromptSanitizer.sanitize        (suno-common)
-    | 2. PromptTemplateEngine.expand     (suno-generation, Nashorn/prompt-templates.js)
+    | 2. PromptTemplateEngine.expand     (suno-generation, Java rules)
     | 3. chooseCheckpoint(styleTags)     -> chirp-v2 | chirp-v2-retro | chirp-v2-lofi
     | 4. CatalogRepository.enqueue       (suno-persistence, generation_job row)
     v
 GenerationPipeline.render(job, seconds)
     |
     | 5. ModelAdapter.synthesize per stem, on the render pool
-    | 6. StemMixer.mix                   (off-heap accumulation via sun.misc.Unsafe)
+    | 6. StemMixer.mix                   (off-heap accumulation via direct ByteBuffer)
     | 7. MasteringChain.master           (DC removal -> normalise -> limit to -1 dBFS)
-    | 8. AudioFingerprint.fingerprint    (64-bucket RMS summary, sun.misc Base64)
-    | 9. AudioEncoder.encode             (javax.sound WAV, then lame/oggenc)
+    | 8. AudioFingerprint.fingerprint    (64-bucket RMS summary, Java Base64)
+    | 9. AudioEncoder.encode             (Java Sound WAV, then lame/oggenc)
     v
 Track persisted, TrackManifest marshalled, job COMPLETED
 ```
@@ -78,10 +77,10 @@ to the collecting society over SOAP.
 
 ## Building
 
-The baseline build requires **JDK 8** and Maven 3.
+The baseline build requires **JDK 17** and Maven 3.
 
 ```bash
-export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 mvn clean install
 ```
 
@@ -98,7 +97,7 @@ java -cp "suno-batch/target/suno-batch-1.8.0-SNAPSHOT.jar:suno-batch/target/depe
   ai.suno.studio.batch.BatchLauncher
 ```
 
-Reproduce the Java 17 failures:
+Run the Java 17 validation gate:
 
 ```bash
 ./tools/verify-jdk17.sh
@@ -107,6 +106,6 @@ Reproduce the Java 17 failures:
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — module boundaries, data model, threading
-- [docs/MIGRATION.md](docs/MIGRATION.md) — Java 8 → 17 blocker inventory with a suggested order of work
+- [docs/MIGRATION.md](docs/MIGRATION.md) — Java 8 → 17 blocker inventory and resolution status
 - [docs/RUNBOOK.md](docs/RUNBOOK.md) — operating the platform: queues, stuck renders, statement reruns
 - [docs/adr](docs/adr) — why the legacy choices were made

@@ -24,7 +24,7 @@ public class DirectSampleBuffer {
             throw new IllegalArgumentException("capacity must be positive");
         }
         this.capacityInShorts = capacityInShorts;
-        this.buffer = ByteBuffer.allocateDirect(capacityInShorts * 2)
+        this.buffer = ByteBuffer.allocateDirect(Math.multiplyExact(capacityInShorts, 2))
                 .order(ByteOrder.nativeOrder()).asShortBuffer();
     }
 
