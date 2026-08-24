@@ -46,7 +46,7 @@ public class DiagnosticsController {
         report.put("modelBucket", settings.modelBucket());
         report.put("checkpoints", registry.checkpointNames());
         report.put("queueDepth", Long.valueOf(generationService.queueDepth()));
-        report.put("promptScriptingEnabled", Boolean.valueOf(settings.nashornPromptTemplatesEnabled()));
+        report.put("promptScriptingEnabled", Boolean.valueOf(settings.promptScriptingEnabled()));
         return report;
     }
 

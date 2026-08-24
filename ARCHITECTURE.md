@@ -16,16 +16,14 @@ modules with an entry point.
 
 ## suno-common
 
-Utilities every tier needs, and the module that concentrates the JDK-internal
-usage.
+Utilities every tier needs.
 
 | Class | Role |
 | --- | --- |
 | `AudioFingerprint` | 64-bucket RMS waveform summary, digested with SHA-256 and Base64 encoded. Used for duplicate detection |
-| `UnsafeSampleBuffer` | Off-heap `short` buffer backed by `sun.misc.Unsafe.allocateMemory`, used as the mix accumulator |
-| `LegacyBase64` | Encoding via `sun.misc.BASE64Encoder` |
-| `InternalFieldAccessor` | Reflective reads of `ArrayList.elementData` and `HashMap.table` for the capacity metrics |
-| `ClasspathInspector` | Casts the system class loader to `URLClassLoader` to list jars and to hot-add adapter jars |
+| `DirectSampleBuffer` | Off-heap `short` buffer backed by a direct `ByteBuffer`, used as the mix accumulator |
+| `LegacyBase64` | Encoding via `java.util.Base64` |
+| `ClasspathInspector` | Reads the runtime class path and hot-adds adapter jars through a child loader |
 | `LegacyDates` | `SimpleDateFormat` / `Calendar` / Joda-Time date handling, including the royalty day window |
 | `RenderWorkspace` | Per-job temporary directory for stem files |
 | `RenderThreadFactory` | Names render threads `suno-render-N` and raises their priority |
@@ -53,8 +51,8 @@ external contract with the delivery CDN and are marshalled with JAXB
 
 ## suno-persistence
 
-The DAOs are written against the **classic Hibernate `Criteria` API**, with one
-DAO per aggregate and a generic `BaseDao<T>` for the common lookups. Sessions and
+The DAOs use JPA's **`CriteriaQuery` API**, with one DAO per aggregate and a
+generic `BaseDao<T>` for the common lookups. Sessions and
 transactions are opened explicitly per method — there is no Spring transaction
 manager in the picture.
 
@@ -66,17 +64,16 @@ CatalogRepository        (domain in, domain out)
    └── PlayEventDao      saveAll (batch 50), countMonetizableByTrack (HQL), purgeBefore
 ```
 
-`claimNextQueued` selects the oldest queued row and then locks the loaded entity
-with `LockRequest(LockOptions.UPGRADE)` rather than putting the lock hint on the
-criteria, because H2 cannot do `FOR UPDATE` over a join.
+`claimNextQueued` selects the oldest queued row with a
+`PESSIMISTIC_WRITE` lock on the query, so the row is locked as it is selected.
 
 ## suno-generation
 
 ```
 Prompt
-  │  PromptTemplateEngine (Nashorn)
-  │    ├── prompt-templates.js :: expand(prompt, context)
-  │    └── prompt-templates.js :: chooseCheckpoint(styleTags)
+  │  PromptTemplateEngine (Java rules)
+  │    ├── expand(prompt, context)
+  │    └── chooseCheckpoint(styleTags)
   v
 expanded prompt + checkpoint
   │  ModelRegistry.resolveOrDefault
@@ -85,16 +82,12 @@ ModelAdapter (chirp-v2 | chirp-v2-retro | chirp-v2-lofi | jar-supplied)
   │  synthesize(prompt, stem, seed, samples)  — deterministic additive synthesis
   v
 Map<stem, short[]>
-  │  StemMixer.mix        gain per stem, 1/sqrt(n) headroom, off-heap accumulator
+  │  StemMixer.mix        gain per stem, 1/sqrt(n) headroom, direct accumulator
   │  MasteringChain       removeDcOffset -> normalize -> limit
   │  AudioEncoder         WAV in-process, MP3/OGG by shelling out to lame/oggenc
   v
 Track (+ fingerprint, storage key)
 ```
-
-Prompt scripts are authored by the prompt team and evaluated inside
-`ScriptSandbox`, which installs a `SecurityManager` denying file, socket and
-process permissions for the duration of the call.
 
 Stems render in parallel on a fixed pool sized from
 `suno.render.maxConcurrent`; each stem gets `seed + index` so the mix is
@@ -102,7 +95,7 @@ reproducible regardless of completion order.
 
 ## suno-api
 
-Spring Boot 1.5 with an embedded Tomcat. Hibernate is built by `StudioConfig`
+Spring Boot 3 with an embedded Tomcat. Hibernate is built by `StudioConfig`
 rather than the JPA starter, so the DAOs keep their native sessions.
 
 | Endpoint | Purpose |
@@ -125,7 +118,7 @@ rather than the JPA starter, so the DAOs keep their native sessions.
 ```
 01:30 UTC  PlayCountRollupJob   fold yesterday's plays into track.play_count, purge past 90 days
 02:15 UTC  RoyaltyStatementJob  RoyaltyCalculator -> RoyaltyStatementWriter (.psv) -> SOAP submit
-every 10m  StaleRenderJanitor   fail renders older than 30 minutes, stop wedged render threads
+every 10m  StaleRenderJanitor   fail renders older than 30 minutes, interrupt wedged render threads
 ```
 
 The statement layout (`H` header, `D` detail, `T` checksum trailer) has been
@@ -136,7 +129,7 @@ tests in `RoyaltyRunTest`.
 
 - API request threads never render for longer than `GenerationService.MAX_INLINE_SECONDS`.
 - Render threads are daemon threads named `suno-render-*`, created by `RenderThreadFactory`.
-- Off-heap buffers are owned by `StemMixer.mix` and freed in a `finally` block; `UnsafeSampleBuffer.finalize` is only a backstop.
+- Direct buffers are owned by `StemMixer.mix` and released in a `finally` block; the backing storage is reclaimed by the JVM.
 - `RenderWorkspace` deletes its directory on `close()`.
 
 ## Configuration

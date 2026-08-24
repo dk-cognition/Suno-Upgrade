@@ -4,13 +4,14 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-import org.hibernate.Criteria;
-import org.hibernate.Query;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
-import org.hibernate.criterion.Order;
-import org.hibernate.criterion.Restrictions;
+
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Root;
 
 import ai.suno.studio.domain.Track;
 import ai.suno.studio.persistence.entity.TrackEntity;
@@ -28,9 +29,12 @@ public class TrackDao extends BaseDao<TrackEntity> {
     public TrackEntity findByPublicId(String publicId) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.eq("publicId", publicId));
-            return unique(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<TrackEntity> query = cb.createQuery(TrackEntity.class);
+            Root<TrackEntity> root = query.from(TrackEntity.class);
+            query.select(root).where(cb.equal(root.get("publicId"), publicId));
+            List<TrackEntity> results = session.createQuery(query).setMaxResults(1).getResultList();
+            return results.isEmpty() ? null : results.get(0);
         } finally {
             session.close();
         }
@@ -39,10 +43,12 @@ public class TrackDao extends BaseDao<TrackEntity> {
     public TrackEntity findByFingerprint(String fingerprint) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.eq("fingerprint", fingerprint));
-            criteria.setMaxResults(1);
-            return unique(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<TrackEntity> query = cb.createQuery(TrackEntity.class);
+            Root<TrackEntity> root = query.from(TrackEntity.class);
+            query.select(root).where(cb.equal(root.get("fingerprint"), fingerprint));
+            List<TrackEntity> results = session.createQuery(query).setMaxResults(1).getResultList();
+            return results.isEmpty() ? null : results.get(0);
         } finally {
             session.close();
         }
@@ -51,11 +57,13 @@ public class TrackDao extends BaseDao<TrackEntity> {
     public List<TrackEntity> findByArtistHandle(String handle) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.createAlias("artist", "a");
-            criteria.add(Restrictions.eq("a.handle", handle));
-            criteria.addOrder(Order.desc("createdAt"));
-            return list(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<TrackEntity> query = cb.createQuery(TrackEntity.class);
+            Root<TrackEntity> root = query.from(TrackEntity.class);
+            Join<Object, Object> artist = root.join("artist");
+            query.select(root).where(cb.equal(artist.get("handle"), handle))
+                    .orderBy(cb.desc(root.get("createdAt")));
+            return session.createQuery(query).getResultList();
         } finally {
             session.close();
         }
@@ -65,12 +73,12 @@ public class TrackDao extends BaseDao<TrackEntity> {
     public List<TrackEntity> findTrending(Date since, int limit) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.ge("createdAt", since));
-            criteria.addOrder(Order.desc("playCount"));
-            criteria.addOrder(Order.desc("createdAt"));
-            criteria.setMaxResults(limit);
-            return list(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<TrackEntity> query = cb.createQuery(TrackEntity.class);
+            Root<TrackEntity> root = query.from(TrackEntity.class);
+            query.select(root).where(cb.greaterThanOrEqualTo(root.get("createdAt"), since))
+                    .orderBy(cb.desc(root.get("playCount")), cb.desc(root.get("createdAt")));
+            return session.createQuery(query).setMaxResults(limit).getResultList();
         } finally {
             session.close();
         }
@@ -79,11 +87,13 @@ public class TrackDao extends BaseDao<TrackEntity> {
     public List<TrackEntity> searchByStyleTag(String tag) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.ilike("styleTags", "%" + tag.toLowerCase() + "%"));
-            criteria.addOrder(Order.desc("playCount"));
-            criteria.setMaxResults(100);
-            return list(criteria);
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<TrackEntity> query = cb.createQuery(TrackEntity.class);
+            Root<TrackEntity> root = query.from(TrackEntity.class);
+            query.select(root).where(cb.like(cb.lower(root.get("styleTags")),
+                    "%" + tag.toLowerCase() + "%"))
+                    .orderBy(cb.desc(root.get("playCount")));
+            return session.createQuery(query).setMaxResults(100).getResultList();
         } finally {
             session.close();
         }
@@ -95,11 +105,11 @@ public class TrackDao extends BaseDao<TrackEntity> {
         Transaction tx = null;
         try {
             tx = session.beginTransaction();
-            Query query = session.createQuery(
-                    "update TrackEntity t set t.playCount = t.playCount + :delta where t.publicId = :publicId");
-            query.setLong("delta", delta);
-            query.setString("publicId", publicId);
-            int updated = query.executeUpdate();
+            int updated = session.createMutationQuery(
+                    "update TrackEntity t set t.playCount = t.playCount + :delta where t.publicId = :publicId")
+                    .setParameter("delta", delta)
+                    .setParameter("publicId", publicId)
+                    .executeUpdate();
             tx.commit();
             return updated;
         } catch (RuntimeException e) {

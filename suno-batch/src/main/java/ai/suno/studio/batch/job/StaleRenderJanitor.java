@@ -19,7 +19,7 @@ import ai.suno.studio.persistence.entity.GenerationJobEntity;
  *
  * <p>A render can wedge when a model adapter spins inside native code and stops
  * responding to interrupts. The janitor marks the job failed so the queue drains,
- * and force-stops the render thread that is still holding the worker slot.</p>
+ * and interrupts the render thread that is still holding the worker slot.</p>
  */
 public class StaleRenderJanitor implements Job {
 
@@ -46,19 +46,15 @@ public class StaleRenderJanitor implements Job {
             repository.jobs().markFailed(job.getJobId(), "render exceeded " + STALE_MINUTES + " minutes");
         }
         if (!stale.isEmpty()) {
-            killWedgedRenderThreads();
+            interruptWedgedRenderThreads();
         }
         return stale.size();
     }
 
     /**
-     * Force-stops render threads that ignored their interrupt.
-     *
-     * <p>Interrupting is tried first; anything still alive afterwards is stopped
-     * outright, which is unpleasant but preferable to leaking worker slots until
-     * the next deploy.</p>
+     * Interrupts render threads that are still holding worker slots.
      */
-    void killWedgedRenderThreads() {
+    void interruptWedgedRenderThreads() {
         Thread[] threads = new Thread[Thread.activeCount() * 2];
         int found = Thread.enumerate(threads);
         for (int i = 0; i < found; i++) {
@@ -69,8 +65,8 @@ public class StaleRenderJanitor implements Job {
             LOG.warn("interrupting wedged render thread " + thread.getName());
             thread.interrupt();
             if (thread.isAlive()) {
-                LOG.error("force stopping render thread " + thread.getName());
-                thread.stop();
+                LOG.error("render thread " + thread.getName()
+                        + " is still alive; its slot will be reclaimed when the render notices the interrupt");
             }
         }
     }

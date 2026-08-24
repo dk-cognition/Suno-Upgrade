@@ -12,7 +12,7 @@
 
   <artifactId>suno-api</artifactId>
   <name>Suno Studio :: API</name>
-  <description>Spring Boot 1.5 REST API exposing the catalog and generation endpoints.</description>
+  <description>Spring Boot REST API exposing the catalog and generation endpoints.</description>
 
   <dependencies>
     <dependency>
@@ -44,12 +44,20 @@
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-log4j</artifactId>
-      <version>1.3.8.RELEASE</version>
+      <artifactId>spring-boot-starter-log4j2</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-1.2-api</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.vintage</groupId>
+      <artifactId>junit-vintage-engine</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

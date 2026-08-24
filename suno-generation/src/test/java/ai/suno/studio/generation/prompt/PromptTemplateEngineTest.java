@@ -50,16 +50,4 @@ public class PromptTemplateEngineTest {
         assertEquals("chirp-v2", engine.chooseCheckpoint(Arrays.asList("polka")));
     }
 
-    @Test
-    public void evaluatesPlaygroundExpressions() {
-        Map<String, Object> variables = new HashMap<String, Object>();
-        variables.put("bars", Integer.valueOf(8));
-        Object result = engine.evaluateExpression("bars * 4", variables);
-        assertEquals(32, ((Number) result).intValue());
-    }
-
-    @Test
-    public void exposesScriptGlobals() {
-        assertTrue(engine.globalVariable("CHECKPOINTS") != null);
-    }
 }

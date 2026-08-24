@@ -12,7 +12,7 @@
 
   <artifactId>suno-persistence</artifactId>
   <name>Suno Studio :: Persistence</name>
-  <description>Hibernate 5.2 entities and DAOs for the track catalog.</description>
+  <description>Hibernate 6 entities and DAOs for the track catalog.</description>
 
   <dependencies>
     <dependency>
@@ -24,7 +24,7 @@
       <artifactId>suno-domain</artifactId>
     </dependency>
     <dependency>
-      <groupId>org.hibernate</groupId>
+      <groupId>org.hibernate.orm</groupId>
       <artifactId>hibernate-core</artifactId>
     </dependency>
     <dependency>

@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Suno Studio - legacy backend platform (Java 8).
+  Suno Studio - legacy backend platform.
 
-  NOTE FOR MAINTAINERS: this build is pinned to Java 8. Every plugin and
-  dependency version below was last refreshed in 2018 and is intentionally
-  frozen because several modules depend on JDK-internal APIs that were
-  removed or encapsulated in later JDKs. See docs/MIGRATION.md.
+  NOTE FOR MAINTAINERS: dependency versions below are intentionally minimal;
+  the Spring Boot BOM manages the framework and platform dependency set.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -34,24 +32,15 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <java.version>1.8</java.version>
-    <maven.compiler.source>1.8</maven.compiler.source>
-    <maven.compiler.target>1.8</maven.compiler.target>
+    <maven.compiler.release>17</maven.compiler.release>
 
-    <spring.boot.version>1.5.22.RELEASE</spring.boot.version>
-    <hibernate.version>5.2.18.Final</hibernate.version>
-    <jackson.version>2.8.11</jackson.version>
+    <spring.boot.version>3.3.4</spring.boot.version>
     <guava.version>20.0</guava.version>
     <joda.version>2.9.9</joda.version>
     <commons.lang.version>2.6</commons.lang.version>
     <commons.lang3.version>3.5</commons.lang3.version>
     <commons.io.version>2.4</commons.io.version>
-    <log4j.version>1.2.17</log4j.version>
-    <slf4j.version>1.7.25</slf4j.version>
-    <quartz.version>2.2.3</quartz.version>
-    <h2.version>1.4.196</h2.version>
-    <junit.version>4.12</junit.version>
-    <mockito.version>1.10.19</mockito.version>
+    <jaxb.runtime.version>4.0.5</jaxb.runtime.version>
   </properties>
 
   <dependencyManagement>
@@ -86,11 +75,6 @@
       </dependency>
 
       <dependency>
-        <groupId>org.hibernate</groupId>
-        <artifactId>hibernate-core</artifactId>
-        <version>${hibernate.version}</version>
-      </dependency>
-      <dependency>
         <groupId>com.google.guava</groupId>
         <artifactId>guava</artifactId>
         <version>${guava.version}</version>
@@ -116,38 +100,11 @@
         <version>${commons.io.version}</version>
       </dependency>
       <dependency>
-        <groupId>log4j</groupId>
-        <artifactId>log4j</artifactId>
-        <version>${log4j.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.slf4j</groupId>
-        <artifactId>slf4j-log4j12</artifactId>
-        <version>${slf4j.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.quartz-scheduler</groupId>
-        <artifactId>quartz</artifactId>
-        <version>${quartz.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.h2database</groupId>
-        <artifactId>h2</artifactId>
-        <version>${h2.version}</version>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-runtime</artifactId>
+        <version>${jaxb.runtime.version}</version>
       </dependency>
 
-      <dependency>
-        <groupId>junit</groupId>
-        <artifactId>junit</artifactId>
-        <version>${junit.version}</version>
-        <scope>test</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.mockito</groupId>
-        <artifactId>mockito-core</artifactId>
-        <version>${mockito.version}</version>
-        <scope>test</scope>
-      </dependency>
     </dependencies>
   </dependencyManagement>
 
@@ -164,20 +121,15 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-compiler-plugin</artifactId>
-          <version>3.7.0</version>
+          <version>3.13.0</version>
           <configuration>
-            <source>${maven.compiler.source}</source>
-            <target>${maven.compiler.target}</target>
-            <!-- Required: several modules compile against sun.* / rt.jar internals. -->
-            <compilerArgs>
-              <arg>-XDignore.symbol.file</arg>
-            </compilerArgs>
+            <release>${maven.compiler.release}</release>
           </configuration>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
-          <version>2.20.1</version>
+          <version>3.2.5</version>
         </plugin>
         <plugin>
           <groupId>org.springframework.boot</groupId>

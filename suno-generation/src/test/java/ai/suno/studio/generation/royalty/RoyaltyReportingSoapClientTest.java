@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-import javax.xml.soap.SOAPMessage;
+import jakarta.xml.soap.SOAPMessage;
 
 import ai.suno.studio.common.time.LegacyDates;
 import ai.suno.studio.domain.LicenseTier;

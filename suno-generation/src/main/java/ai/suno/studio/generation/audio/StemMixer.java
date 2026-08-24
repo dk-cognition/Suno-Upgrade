@@ -6,12 +6,12 @@ import java.util.Map;
 
 import org.apache.log4j.Logger;
 
-import ai.suno.studio.common.reflect.UnsafeSampleBuffer;
+import ai.suno.studio.common.audio.DirectSampleBuffer;
 
 /**
  * Mixes the individual stems down to a single mono buffer.
  *
- * <p>The mix happens in off-heap buffers ({@link UnsafeSampleBuffer}) because a
+ * <p>The mix happens in off-heap buffers ({@link DirectSampleBuffer}) because a
  * 32 stem, four minute render would otherwise churn hundreds of megabytes of
  * short arrays through the young generation mid-request.</p>
  */
@@ -41,7 +41,7 @@ public class StemMixer {
             return new short[0];
         }
         int length = longestStem(stems);
-        UnsafeSampleBuffer accumulator = new UnsafeSampleBuffer(length);
+        DirectSampleBuffer accumulator = new DirectSampleBuffer(length);
         try {
             Iterator<Map.Entry<String, short[]>> it = stems.entrySet().iterator();
             while (it.hasNext()) {
@@ -54,7 +54,7 @@ public class StemMixer {
         }
     }
 
-    private void addStem(UnsafeSampleBuffer accumulator, String stem, short[] samples, int stemCount) {
+    private void addStem(DirectSampleBuffer accumulator, String stem, short[] samples, int stemCount) {
         double gain = gainFor(stem) / Math.sqrt(stemCount);
         for (int i = 0; i < samples.length; i++) {
             int mixed = (int) Math.round(accumulator.get(i) + samples[i] * gain);

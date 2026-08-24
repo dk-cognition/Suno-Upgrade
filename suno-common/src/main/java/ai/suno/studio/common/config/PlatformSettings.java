@@ -106,7 +106,7 @@ public class PlatformSettings {
         return getString("suno.model.bucket", "s3://suno-models-prod");
     }
 
-    public boolean nashornPromptTemplatesEnabled() {
+    public boolean promptScriptingEnabled() {
         return getBoolean("suno.prompt.scripting.enabled", true);
     }
 }

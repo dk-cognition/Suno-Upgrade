@@ -4,17 +4,16 @@ import java.io.Serializable;
 import java.util.List;
 
 import org.apache.log4j.Logger;
-import org.hibernate.Criteria;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 
 /**
  * Shared Hibernate plumbing: session/transaction handling and the common
  * find/save/delete operations.
- *
- * <p>Subclasses build queries with the classic {@link Criteria} API, which the
- * whole persistence layer is written against.</p>
  *
  * @param <T> entity type
  */
@@ -34,20 +33,6 @@ public abstract class BaseDao<T> {
         return sessionFactory.openSession();
     }
 
-    protected Criteria criteria(Session session) {
-        return session.createCriteria(entityClass);
-    }
-
-    @SuppressWarnings("unchecked")
-    protected List<T> list(Criteria criteria) {
-        return criteria.list();
-    }
-
-    @SuppressWarnings("unchecked")
-    protected T unique(Criteria criteria) {
-        return (T) criteria.uniqueResult();
-    }
-
     public T findById(Serializable id) {
         Session session = openSession();
         try {
@@ -60,7 +45,11 @@ public abstract class BaseDao<T> {
     public List<T> findAll() {
         Session session = openSession();
         try {
-            return list(criteria(session));
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<T> query = cb.createQuery(entityClass);
+            Root<T> root = query.from(entityClass);
+            query.select(root);
+            return session.createQuery(query).getResultList();
         } finally {
             session.close();
         }
@@ -71,9 +60,9 @@ public abstract class BaseDao<T> {
         Transaction tx = null;
         try {
             tx = session.beginTransaction();
-            session.saveOrUpdate(entity);
+            T merged = session.merge(entity);
             tx.commit();
-            return entity;
+            return merged;
         } catch (RuntimeException e) {
             rollback(tx);
             log.error("cannot save " + entityClass.getSimpleName(), e);
@@ -88,7 +77,8 @@ public abstract class BaseDao<T> {
         Transaction tx = null;
         try {
             tx = session.beginTransaction();
-            session.delete(entity);
+            T managed = session.contains(entity) ? entity : session.merge(entity);
+            session.remove(managed);
             tx.commit();
         } catch (RuntimeException e) {
             rollback(tx);
@@ -101,10 +91,10 @@ public abstract class BaseDao<T> {
     public long count() {
         Session session = openSession();
         try {
-            Number result = (Number) criteria(session)
-                    .setProjection(org.hibernate.criterion.Projections.rowCount())
-                    .uniqueResult();
-            return result == null ? 0L : result.longValue();
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<Long> query = cb.createQuery(Long.class);
+            query.select(cb.count(query.from(entityClass)));
+            return session.createQuery(query).getSingleResult().longValue();
         } finally {
             session.close();
         }

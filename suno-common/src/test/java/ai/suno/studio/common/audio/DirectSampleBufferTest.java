@@ -1,14 +1,14 @@
-package ai.suno.studio.common.reflect;
+package ai.suno.studio.common.audio;
 
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-public class UnsafeSampleBufferTest {
+public class DirectSampleBufferTest {
 
     @Test
     public void storesAndReadsSamples() {
-        UnsafeSampleBuffer buffer = new UnsafeSampleBuffer(128);
+        DirectSampleBuffer buffer = new DirectSampleBuffer(128);
         try {
             buffer.put(0, (short) 1234);
             buffer.put(127, (short) -4321);
@@ -22,8 +22,8 @@ public class UnsafeSampleBufferTest {
 
     @Test
     public void mixInClipsAtFullScale() {
-        UnsafeSampleBuffer left = new UnsafeSampleBuffer(4);
-        UnsafeSampleBuffer right = new UnsafeSampleBuffer(4);
+        DirectSampleBuffer left = new DirectSampleBuffer(4);
+        DirectSampleBuffer right = new DirectSampleBuffer(4);
         try {
             for (int i = 0; i < 4; i++) {
                 left.put(i, (short) 30000);
@@ -39,14 +39,14 @@ public class UnsafeSampleBufferTest {
 
     @Test(expected = IllegalStateException.class)
     public void useAfterFreeIsRejected() {
-        UnsafeSampleBuffer buffer = new UnsafeSampleBuffer(8);
+        DirectSampleBuffer buffer = new DirectSampleBuffer(8);
         buffer.free();
         buffer.get(0);
     }
 
     @Test
     public void copiesBackToHeap() {
-        UnsafeSampleBuffer buffer = new UnsafeSampleBuffer(3);
+        DirectSampleBuffer buffer = new DirectSampleBuffer(3);
         try {
             buffer.put(1, (short) 7);
             short[] copy = buffer.toArray();

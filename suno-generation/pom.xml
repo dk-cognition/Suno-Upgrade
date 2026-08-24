@@ -13,7 +13,7 @@
   <artifactId>suno-generation</artifactId>
   <name>Suno Studio :: Generation</name>
   <description>
-    Prompt-to-audio generation pipeline: prompt templating (Nashorn), model
+    Prompt-to-audio generation pipeline: prompt templating, model
     registry, renderer, stem separation and royalty reporting SOAP client.
   </description>
 
@@ -37,6 +37,14 @@
     <dependency>
       <groupId>joda-time</groupId>
       <artifactId>joda-time</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.xml.soap</groupId>
+      <artifactId>jakarta.xml.soap-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.sun.xml.messaging.saaj</groupId>
+      <artifactId>saaj-impl</artifactId>
     </dependency>
   </dependencies>
 </project>
