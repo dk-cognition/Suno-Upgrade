@@ -1,49 +1,34 @@
 package ai.suno.studio.common.reflect;
 
-import java.lang.reflect.Field;
-
-import org.apache.log4j.Logger;
-
-import sun.misc.Unsafe;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.ShortBuffer;
 
 /**
  * Off-heap buffer for interleaved PCM samples.
  *
  * <p>The renderer mixes up to 32 stems at 48 kHz. Keeping those staging buffers
  * off the Java heap keeps GC pauses out of the audio path, so we allocate them
- * through {@link Unsafe} and release them explicitly.</p>
+ * as direct {@link ByteBuffer}s.</p>
  *
- * <p>Instances are not thread safe. Always call {@link #free()} in a finally
- * block; the finalizer is only a safety net for buffers leaked by legacy call
- * sites.</p>
+ * <p>Instances are not thread safe. Call {@link #free()} in a finally block once
+ * the buffer is no longer needed: it releases the reference so the native memory
+ * can be reclaimed and rejects further access.</p>
  */
 public class UnsafeSampleBuffer {
 
-    private static final Logger LOG = Logger.getLogger(UnsafeSampleBuffer.class);
-
-    private static final Unsafe UNSAFE = resolveUnsafe();
-
     private final int capacityInShorts;
 
-    private long address;
+    private ShortBuffer samples;
 
     public UnsafeSampleBuffer(int capacityInShorts) {
         if (capacityInShorts <= 0) {
             throw new IllegalArgumentException("capacity must be positive");
         }
         this.capacityInShorts = capacityInShorts;
-        this.address = UNSAFE.allocateMemory(capacityInShorts * 2L);
-        UNSAFE.setMemory(this.address, capacityInShorts * 2L, (byte) 0);
-    }
-
-    private static Unsafe resolveUnsafe() {
-        try {
-            Field theUnsafe = Unsafe.class.getDeclaredField("theUnsafe");
-            theUnsafe.setAccessible(true);
-            return (Unsafe) theUnsafe.get(null);
-        } catch (Exception e) {
-            throw new IllegalStateException("sun.misc.Unsafe is not available", e);
-        }
+        this.samples = ByteBuffer.allocateDirect(capacityInShorts * 2)
+                .order(ByteOrder.nativeOrder())
+                .asShortBuffer();
     }
 
     public int capacity() {
@@ -52,20 +37,19 @@ public class UnsafeSampleBuffer {
 
     public void put(int index, short sample) {
         checkIndex(index);
-        UNSAFE.putShort(address + (index * 2L), sample);
+        samples.put(index, sample);
     }
 
     public short get(int index) {
         checkIndex(index);
-        return UNSAFE.getShort(address + (index * 2L));
+        return samples.get(index);
     }
 
     /** Copies the whole buffer back onto the heap for encoding. */
     public short[] toArray() {
+        checkIndex(0);
         short[] copy = new short[capacityInShorts];
-        for (int i = 0; i < capacityInShorts; i++) {
-            copy[i] = get(i);
-        }
+        samples.duplicate().get(copy);
         return copy;
     }
 
@@ -84,30 +68,15 @@ public class UnsafeSampleBuffer {
     }
 
     public void free() {
-        if (address != 0L) {
-            UNSAFE.freeMemory(address);
-            address = 0L;
-        }
+        samples = null;
     }
 
     private void checkIndex(int index) {
-        if (address == 0L) {
+        if (samples == null) {
             throw new IllegalStateException("buffer already freed");
         }
         if (index < 0 || index >= capacityInShorts) {
             throw new IndexOutOfBoundsException("index " + index + " of " + capacityInShorts);
-        }
-    }
-
-    @Override
-    protected void finalize() throws Throwable {
-        try {
-            if (address != 0L) {
-                LOG.warn("leaked sample buffer of " + capacityInShorts + " shorts; freeing in finalizer");
-                free();
-            }
-        } finally {
-            super.finalize();
         }
     }
 }

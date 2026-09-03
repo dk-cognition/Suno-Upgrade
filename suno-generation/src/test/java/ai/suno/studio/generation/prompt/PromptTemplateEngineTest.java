@@ -48,14 +48,14 @@ public class PromptTemplateEngineTest {
         assertEquals("chirp-v2-retro", engine.chooseCheckpoint(Arrays.asList("synthwave", "retro")));
         assertEquals("chirp-v2-lofi", engine.chooseCheckpoint(Arrays.asList("lo-fi")));
         assertEquals("chirp-v2", engine.chooseCheckpoint(Arrays.asList("polka")));
+        assertEquals("chirp-v2-orch", engine.chooseCheckpoint(Arrays.asList("Orchestral")));
+        assertEquals("chirp-v2-heavy", engine.chooseCheckpoint(Arrays.asList("metal")));
     }
 
     @Test
-    public void evaluatesPlaygroundExpressions() {
-        Map<String, Object> variables = new HashMap<String, Object>();
-        variables.put("bars", Integer.valueOf(8));
-        Object result = engine.evaluateExpression("bars * 4", variables);
-        assertEquals(32, ((Number) result).intValue());
+    public void expandsMinimalPrompt() {
+        assertEquals("style: unspecified | arrangement: instrumental | brief: untitled session",
+                engine.expand(new Prompt(""), null));
     }
 
     @Test

@@ -13,7 +13,7 @@
   <artifactId>suno-generation</artifactId>
   <name>Suno Studio :: Generation</name>
   <description>
-    Prompt-to-audio generation pipeline: prompt templating (Nashorn), model
+    Prompt-to-audio generation pipeline: prompt templating, model
     registry, renderer, stem separation and royalty reporting SOAP client.
   </description>
 
@@ -25,6 +25,10 @@
     <dependency>
       <groupId>ai.suno.studio</groupId>
       <artifactId>suno-domain</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.sun.xml.messaging.saaj</groupId>
+      <artifactId>saaj-impl</artifactId>
     </dependency>
     <dependency>
       <groupId>com.google.guava</groupId>
