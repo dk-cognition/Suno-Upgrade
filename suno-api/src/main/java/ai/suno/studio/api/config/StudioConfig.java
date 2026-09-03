@@ -2,8 +2,8 @@ package ai.suno.studio.api.config;
 
 import java.util.Properties;
 
-import javax.annotation.PostConstruct;
-import javax.annotation.PreDestroy;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 
 import org.apache.log4j.Logger;
 import org.hibernate.SessionFactory;

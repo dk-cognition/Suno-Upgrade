@@ -3,8 +3,11 @@ package ai.suno.studio.persistence.dao;
 import java.io.Serializable;
 import java.util.List;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
+
 import org.apache.log4j.Logger;
-import org.hibernate.Criteria;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
@@ -13,8 +16,7 @@ import org.hibernate.Transaction;
  * Shared Hibernate plumbing: session/transaction handling and the common
  * find/save/delete operations.
  *
- * <p>Subclasses build queries with the classic {@link Criteria} API, which the
- * whole persistence layer is written against.</p>
+ * <p>Subclasses build queries with the JPA {@link CriteriaQuery} API.</p>
  *
  * @param <T> entity type
  */
@@ -34,18 +36,39 @@ public abstract class BaseDao<T> {
         return sessionFactory.openSession();
     }
 
-    protected Criteria criteria(Session session) {
-        return session.createCriteria(entityClass);
+    /** A {@code select e from Entity e} query with its root and builder. */
+    protected final class EntityQuery {
+        public final CriteriaBuilder cb;
+        public final CriteriaQuery<T> query;
+        public final Root<T> root;
+
+        EntityQuery(Session session) {
+            this.cb = session.getCriteriaBuilder();
+            this.query = cb.createQuery(entityClass);
+            this.root = query.from(entityClass);
+            query.select(root);
+        }
     }
 
-    @SuppressWarnings("unchecked")
-    protected List<T> list(Criteria criteria) {
-        return criteria.list();
+    protected EntityQuery entityQuery(Session session) {
+        return new EntityQuery(session);
     }
 
-    @SuppressWarnings("unchecked")
-    protected T unique(Criteria criteria) {
-        return (T) criteria.uniqueResult();
+    protected List<T> list(Session session, CriteriaQuery<T> query) {
+        return session.createQuery(query).getResultList();
+    }
+
+    protected List<T> list(Session session, CriteriaQuery<T> query, int maxResults) {
+        return session.createQuery(query).setMaxResults(maxResults).getResultList();
+    }
+
+    protected T unique(Session session, CriteriaQuery<T> query) {
+        return session.createQuery(query).uniqueResult();
+    }
+
+    protected T first(Session session, CriteriaQuery<T> query) {
+        List<T> results = list(session, query, 1);
+        return results.isEmpty() ? null : results.get(0);
     }
 
     public T findById(Serializable id) {
@@ -60,7 +83,7 @@ public abstract class BaseDao<T> {
     public List<T> findAll() {
         Session session = openSession();
         try {
-            return list(criteria(session));
+            return list(session, entityQuery(session).query);
         } finally {
             session.close();
         }
@@ -71,9 +94,9 @@ public abstract class BaseDao<T> {
         Transaction tx = null;
         try {
             tx = session.beginTransaction();
-            session.saveOrUpdate(entity);
+            T saved = session.merge(entity);
             tx.commit();
-            return entity;
+            return saved;
         } catch (RuntimeException e) {
             rollback(tx);
             log.error("cannot save " + entityClass.getSimpleName(), e);
@@ -88,7 +111,7 @@ public abstract class BaseDao<T> {
         Transaction tx = null;
         try {
             tx = session.beginTransaction();
-            session.delete(entity);
+            session.remove(session.contains(entity) ? entity : session.merge(entity));
             tx.commit();
         } catch (RuntimeException e) {
             rollback(tx);
@@ -101,9 +124,10 @@ public abstract class BaseDao<T> {
     public long count() {
         Session session = openSession();
         try {
-            Number result = (Number) criteria(session)
-                    .setProjection(org.hibernate.criterion.Projections.rowCount())
-                    .uniqueResult();
+            CriteriaBuilder cb = session.getCriteriaBuilder();
+            CriteriaQuery<Long> query = cb.createQuery(Long.class);
+            query.select(cb.count(query.from(entityClass)));
+            Long result = session.createQuery(query).uniqueResult();
             return result == null ? 0L : result.longValue();
         } finally {
             session.close();
