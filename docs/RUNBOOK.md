@@ -69,5 +69,8 @@ older than a day.
 
 ## JVM flags
 
-The deploy scripts still pass `-XX:+UseParNewGC` and `-XX:PermSize`. Those are
-Java 8 only — see `docs/MIGRATION.md` C6 before touching the JDK on a node.
+Nodes run JDK 17 with the default collector (G1). Do not pass `-XX:+UseParNewGC`,
+`-XX:PermSize`/`-XX:MaxPermSize` or `-Xbootclasspath/p`: they were Java 8 only and
+JDK 17 refuses to start with them. `-Xms`/`-Xmx` and
+`-XX:MaxMetaspaceSize` are the only sizing flags that should be set per node;
+see `docs/MIGRATION.md` C6.

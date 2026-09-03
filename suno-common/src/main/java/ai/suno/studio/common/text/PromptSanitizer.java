@@ -20,6 +20,8 @@ public class PromptSanitizer {
 
     public static final int MAX_PROMPT_LENGTH = 400;
 
+    private static final String ELLIPSIS = "...";
+
     private static final String[] BANNED_TOKENS = {
             "explicit", "copyright", "masterrecording", "acapella-of"
     };
@@ -41,8 +43,22 @@ public class PromptSanitizer {
         String work = StringEscapeUtils.unescapeHtml(rawPrompt);
         work = work.replaceAll("[\\p{Cntrl}]", " ");
         work = work.replaceAll("\\s+", " ");
-        work = StringUtils.abbreviate(work, maxLength);
+        work = abbreviateCodePoints(work, maxLength);
         return work.trim();
+    }
+
+    /**
+     * Like {@link StringUtils#abbreviate(String, int)} but measured in Unicode
+     * code points, so a supplementary character is never split in half.
+     */
+    static String abbreviateCodePoints(String text, int maxCodePoints) {
+        int length = text.codePointCount(0, text.length());
+        if (length <= maxCodePoints) {
+            return text;
+        }
+        int keep = Math.max(0, maxCodePoints - ELLIPSIS.length());
+        int end = text.offsetByCodePoints(0, keep);
+        return text.substring(0, end) + ELLIPSIS;
     }
 
     /** Splits a prompt into the style tags used to select a model checkpoint. */
