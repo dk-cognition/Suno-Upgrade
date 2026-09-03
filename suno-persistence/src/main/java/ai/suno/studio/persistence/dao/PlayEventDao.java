@@ -5,13 +5,11 @@ import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 
-import org.hibernate.Criteria;
-import org.hibernate.Query;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
-import org.hibernate.criterion.Order;
-import org.hibernate.criterion.Restrictions;
+import org.hibernate.query.MutationQuery;
+import org.hibernate.query.Query;
 
 import ai.suno.studio.persistence.entity.PlayEventEntity;
 
@@ -33,7 +31,7 @@ public class PlayEventDao extends BaseDao<PlayEventEntity> {
             int inserted = 0;
             Iterator<PlayEventEntity> it = events.iterator();
             while (it.hasNext()) {
-                session.save(it.next());
+                session.persist(it.next());
                 inserted++;
                 if (inserted % 50 == 0) {
                     session.flush();
@@ -53,11 +51,12 @@ public class PlayEventDao extends BaseDao<PlayEventEntity> {
     public List<PlayEventEntity> findForDay(Date from, Date to) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.ge("playedAt", from));
-            criteria.add(Restrictions.lt("playedAt", to));
-            criteria.addOrder(Order.asc("playedAt"));
-            return list(criteria);
+            EntityQuery q = entityQuery(session);
+            q.query.where(
+                    q.cb.greaterThanOrEqualTo(q.root.<Date>get("playedAt"), from),
+                    q.cb.lessThan(q.root.<Date>get("playedAt"), to));
+            q.query.orderBy(q.cb.asc(q.root.get("playedAt")));
+            return list(session, q.query);
         } finally {
             session.close();
         }
@@ -66,11 +65,12 @@ public class PlayEventDao extends BaseDao<PlayEventEntity> {
     public List<PlayEventEntity> findForTrack(String trackPublicId, Date from, Date to) {
         Session session = openSession();
         try {
-            Criteria criteria = criteria(session);
-            criteria.add(Restrictions.eq("trackPublicId", trackPublicId));
-            criteria.add(Restrictions.ge("playedAt", from));
-            criteria.add(Restrictions.lt("playedAt", to));
-            return list(criteria);
+            EntityQuery q = entityQuery(session);
+            q.query.where(
+                    q.cb.equal(q.root.get("trackPublicId"), trackPublicId),
+                    q.cb.greaterThanOrEqualTo(q.root.<Date>get("playedAt"), from),
+                    q.cb.lessThan(q.root.<Date>get("playedAt"), to));
+            return list(session, q.query);
         } finally {
             session.close();
         }
@@ -80,17 +80,17 @@ public class PlayEventDao extends BaseDao<PlayEventEntity> {
      * Monetizable stream counts per track for a day, as
      * {@code [trackPublicId, count]} rows.
      */
-    @SuppressWarnings("unchecked")
     public List<Object[]> countMonetizableByTrack(Date from, Date to) {
         Session session = openSession();
         try {
-            Query query = session.createQuery(
+            Query<Object[]> query = session.createQuery(
                     "select e.trackPublicId, count(*) from PlayEventEntity e "
                             + "where e.playedAt >= :from and e.playedAt < :to "
                             + "and e.subscriberStream = true and e.secondsPlayed >= 30 "
-                            + "group by e.trackPublicId order by count(*) desc");
-            query.setTimestamp("from", from);
-            query.setTimestamp("to", to);
+                            + "group by e.trackPublicId order by count(*) desc",
+                    Object[].class);
+            query.setParameter("from", from);
+            query.setParameter("to", to);
             List<Object[]> rows = query.list();
             return rows == null ? new ArrayList<Object[]>() : rows;
         } finally {
@@ -104,8 +104,9 @@ public class PlayEventDao extends BaseDao<PlayEventEntity> {
         Transaction tx = null;
         try {
             tx = session.beginTransaction();
-            Query query = session.createQuery("delete from PlayEventEntity e where e.playedAt < :cutoff");
-            query.setTimestamp("cutoff", cutoff);
+            MutationQuery query = session.createMutationQuery(
+                    "delete from PlayEventEntity e where e.playedAt < :cutoff");
+            query.setParameter("cutoff", cutoff);
             int deleted = query.executeUpdate();
             tx.commit();
             log.info("purged " + deleted + " play events older than " + cutoff);

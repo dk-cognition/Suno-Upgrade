@@ -5,10 +5,9 @@ platform expands it into a model instruction, renders the stems, masters a
 mixdown, publishes the track to the catalog, and pays the artist for the streams
 it earns.
 
-This repository is the **Java 8 era** implementation of that platform, frozen
-before the Java 17 migration. Everything here builds and passes its tests on JDK
-8 and is expected to break on JDK 17 — see [docs/MIGRATION.md](docs/MIGRATION.md)
-for the inventory of what breaks and why.
+This repository is the **Java 17** implementation of that platform (Spring Boot 3,
+Hibernate 6, `jakarta.*`). It was migrated from the Java 8 era code base — see
+[docs/MIGRATION.md](docs/MIGRATION.md) for the inventory of what changed and why.
 
 ```
         prompt                                                    statement
@@ -22,7 +21,7 @@ for the inventory of what breaks and why.
           v                      |                     v
   +---------------+     +--------+-------+     +---------------+
   |suno-generation|---->| suno-persistence|--->|  H2 / Postgres|
-  | Nashorn + DSP |     | Hibernate 5.2   |    |    catalog    |
+  | rules + DSP   |     | Hibernate 6     |    |    catalog    |
   +-------+-------+     +----------------+     +---------------+
           |
           v
@@ -38,8 +37,8 @@ for the inventory of what breaks and why.
 | `suno-common` | Cross-cutting utilities: audio fingerprinting, off-heap sample buffers, Base64, date handling, render workspaces, platform settings |
 | `suno-domain` | Prompts, tracks, artists, jobs, play events, royalty lines, and the JAXB track manifest |
 | `suno-persistence` | Hibernate entities, classic `Criteria` DAOs, and the `CatalogRepository` facade |
-| `suno-generation` | Nashorn prompt templating, model adapters, stem mixing, mastering, encoding, royalty SOAP client |
-| `suno-api` | Spring Boot 1.5 REST tier: catalog, generation, artists, diagnostics |
+| `suno-generation` | Java prompt rules, model adapters, stem mixing, mastering, encoding, royalty SOAP client |
+| `suno-api` | Spring Boot 3 REST tier: catalog, generation, artists, diagnostics |
 | `suno-batch` | Quartz jobs: play-count rollup, nightly royalty statement, stale render janitor |
 
 ## Request flow
@@ -48,7 +47,7 @@ for the inventory of what breaks and why.
 POST /v1/generations
     |
     | 1. PromptSanitizer.sanitize        (suno-common)
-    | 2. PromptTemplateEngine.expand     (suno-generation, Nashorn/prompt-templates.js)
+    | 2. PromptTemplateEngine.expand     (suno-generation, PromptTemplateRules)
     | 3. chooseCheckpoint(styleTags)     -> chirp-v2 | chirp-v2-retro | chirp-v2-lofi
     | 4. CatalogRepository.enqueue       (suno-persistence, generation_job row)
     v
@@ -78,10 +77,10 @@ to the collecting society over SOAP.
 
 ## Building
 
-The baseline build requires **JDK 8** and Maven 3.
+The build requires **JDK 17** and Maven 3.
 
 ```bash
-export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 mvn clean install
 ```
 

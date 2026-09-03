@@ -1,10 +1,8 @@
 package ai.suno.studio.common.text;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-
-import sun.misc.BASE64Decoder;
-import sun.misc.BASE64Encoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 /**
  * Base64 helpers used when signing render manifests and when embedding small
@@ -16,8 +14,11 @@ import sun.misc.BASE64Encoder;
  */
 public final class LegacyBase64 {
 
-    private static final BASE64Encoder ENCODER = new BASE64Encoder();
-    private static final BASE64Decoder DECODER = new BASE64Decoder();
+    private static final byte[] LINE_SEPARATOR = "\n".getBytes(StandardCharsets.US_ASCII);
+
+    private static final Base64.Encoder WRAPPED_ENCODER = Base64.getMimeEncoder(76, LINE_SEPARATOR);
+    private static final Base64.Encoder SINGLE_LINE_ENCODER = Base64.getEncoder();
+    private static final Base64.Decoder DECODER = Base64.getMimeDecoder();
 
     private LegacyBase64() {
     }
@@ -27,25 +28,15 @@ public final class LegacyBase64 {
         if (raw == null) {
             return null;
         }
-        synchronized (ENCODER) {
-            return ENCODER.encode(raw);
-        }
+        return WRAPPED_ENCODER.encodeToString(raw) + "\n";
     }
 
-    /** Encodes bytes and strips the line separators inserted by the encoder. */
+    /** Encodes bytes as a single line without any line separators. */
     public static String encodeSingleLine(byte[] raw) {
-        String encoded = encode(raw);
-        if (encoded == null) {
+        if (raw == null) {
             return null;
         }
-        StringBuffer buffer = new StringBuffer(encoded.length());
-        for (int i = 0; i < encoded.length(); i++) {
-            char c = encoded.charAt(i);
-            if (c != '\r' && c != '\n') {
-                buffer.append(c);
-            }
-        }
-        return buffer.toString();
+        return SINGLE_LINE_ENCODER.encodeToString(raw);
     }
 
     public static byte[] decode(String encoded) {
@@ -53,10 +44,8 @@ public final class LegacyBase64 {
             return null;
         }
         try {
-            synchronized (DECODER) {
-                return DECODER.decodeBuffer(encoded);
-            }
-        } catch (IOException e) {
+            return DECODER.decode(encoded);
+        } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("not valid base64: " + encoded, e);
         }
     }

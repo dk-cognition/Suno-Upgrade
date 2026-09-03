@@ -37,12 +37,23 @@ public abstract class AbstractModelAdapter implements ModelAdapter {
         return 220.0d;
     }
 
+    /** How often (in samples) the synthesis loop polls for interruption. */
+    private static final int INTERRUPT_CHECK_MASK = 4095;
+
+    /**
+     * Renders one stem. Honours thread interruption so a stale render can be
+     * cancelled by the janitor without leaking the worker slot.
+     */
     public short[] synthesize(String expandedPrompt, String stem, long seed, int samples) {
         Random random = new Random(seed ^ hashPrompt(expandedPrompt));
         double frequency = baseFrequency(stem) * (1.0d + (random.nextDouble() - 0.5d) * detuneRange());
         double gain = stemGain(stem) * (0.9d + random.nextDouble() * 0.1d);
         short[] pcm = new short[samples];
         for (int i = 0; i < samples; i++) {
+            if ((i & INTERRUPT_CHECK_MASK) == 0 && Thread.interrupted()) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("render of stem " + stem + " interrupted after " + i + " samples");
+            }
             double t = (double) i / (double) nativeSampleRate();
             double value = 0.0d;
             for (int partial = 1; partial <= partials(); partial++) {

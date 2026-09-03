@@ -1,6 +1,12 @@
 # Java 8 → 17 migration inventory
 
-This is the working list of everything that has to change to run Suno Studio on
+**Status: complete.** Every item below has landed; the reactor builds and tests on
+JDK 17 only (`maven.compiler.release=17`, Spring Boot 3.3, Hibernate 6.5,
+`jakarta.*` namespaces). The tables are kept as the record of what changed and
+why. `./tools/verify-jdk17.sh` now runs the JDK 17 build and scans the sources
+for any of the removed APIs listed here creeping back in.
+
+This was the working list of everything that had to change to run Suno Studio on
 JDK 17. It is grouped by failure mode, because that determines when you find out:
 
 ```
@@ -9,11 +15,15 @@ runtime failure        ->  starts fine, throws on the first request
 silent behaviour change->  no error at all; caught by tests or by finance
 ```
 
-Reproduce the current state with:
+Check the current state with:
 
 ```bash
 ./tools/verify-jdk17.sh
 ```
+
+C6 note: the repository has no deploy scripts; the JVM flag guidance lives in
+`docs/RUNBOOK.md` ("JVM flags"). Nodes should run G1 defaults with only heap and
+metaspace sizing set.
 
 ## A. Compile-time failures (build stops)
 
